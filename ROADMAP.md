@@ -32,9 +32,11 @@ Each takes hours. They come first because they are wrong today.
 - [x] `make vox-test` and `make vox-release` run the tests of the reader and
   of the report, and with them the comparison with the compiled program and
   the cases of approved rules that Vox shares with Rox. They left those out.
-- [ ] The test programs `prove`, `recompile` and `reviews` are built and
-  never run. Each takes files or folders as arguments. Give them inputs in
-  the repository and a rule that runs them.
+- [x] The test programs `prove`, `recompile` and `reviews` are gone. They
+  were built and never run. They compared this program with the one that it
+  replaced, on recorded folders that the repository never had. `vox check`
+  and its tests do what `prove` did. What `recompile` guarded is open, and
+  is in item 10 ([finding 33](DESIGN.md#found-after-the-review)).
 - [x] A valid file doesn't end in `V501` because of its names.
   `type t = None | Other` did, and so did a function with the name
   `unfolding`, which AnTT reserves. A constructor of the program that an
@@ -52,12 +54,15 @@ Each takes hours. They come first because they are wrong today.
   README files and the Guide too. The Guide's section about the formula for
   chunks has [an example with a test](examples/chunks/) in its place. The
   record of the milestones still shows the option as it was.
-- [ ] A count is taken to stay below `max_int` only on a machine with 63-bit
-  integers, where the argument holds. With 31-bit integers four counts can
-  pass `max_int`, and 577 recorded tests of the translation use that
-  machine, so Vox can't simply refuse it. The comment in
-  [counts.ml](vox/translate/counts.ml) now gives bounds that are true, with
-  what they assume: a program has less than 2^63 bytes of memory.
+- [x] A count is taken to stay below `max_int` only for 63-bit integers,
+  where the argument holds. The comment in
+  [counts.ml](vox/translate/counts.ml) gives bounds that are true, with what
+  they assume: a program has less than 2^63 bytes of memory. The processors
+  that OxCaml supports have 63-bit integers, but 577 recorded tests of the
+  translation say 31. For such a machine a sum of counts is now an addition
+  that can overflow, and a program that joins strings is refused.
+  [The test](vox/build/test/width.ml) compiles a program of each kind and
+  translates it for both.
 - [x] The Guide's sentences about limits agree with the program. A reader
   found nine that looked out of date. Each was tried: eight were, and are
   corrected. Vox reads a `raise`, a function inside another that calls
@@ -176,9 +181,18 @@ numbers turn into "no proof" without a word
   attempt today.
 - [ ] The search remembers what failed. A retry doesn't prove the same goals
   again.
-- [ ] A rule is proved in the same way wherever it is checked. Today a rule
-  that Vox proves for a library alone can fail in the check of a client that
-  shares a type with it ([finding 32](DESIGN.md#found-after-the-review)).
+- [x] A rule of a library has a proof in a project if it has one alone. A
+  library that a client uses is translated for clients that link to its
+  proof, and in that form the weaker prover gets its comparisons next to a
+  record. A rule that Vox proved for the library alone could fail there
+  ([finding 32](DESIGN.md#found-after-the-review)). Nobody links to the
+  proof of a library with a type of its own or a list. So when that form
+  has no proof, such a library now gets the proof that it has alone.
+  [The test](vox/command/test/alone.t) has the library of the finding with
+  three clients: one that shares its type, one that doesn't, and one that
+  maps a function of it over an array in parallel.
+- [ ] A library has one form of proof, whoever uses it. Today it has two,
+  and the second is a second try.
 - [ ] The path through the translation is one list of steps, and each retry
   is an entry in it, in place of four layers that catch error codes.
 - [ ] A proof that wasn't found says what is missing: the place, the fact
@@ -332,6 +346,10 @@ order. Until then these are guesses.
 - [ ] The changes of meaning that no test notices, a quarter today, are each
   explained or caught.
 - [ ] `V401` and `V501` have a test from the command line.
+- [ ] Each recorded test of the translation has its source beside it, and a
+  test reads the source again and compares. Today some 2,000 of them hold
+  what an earlier reader said, without the program
+  ([finding 33](DESIGN.md#found-after-the-review)).
 
 ## 11. Aurox as a package
 

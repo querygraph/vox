@@ -239,7 +239,8 @@ is measured on code that we didn't write.
    up: four counts below 2^60 can pass `max_int`, which is 2^62 - 1. The
    comment now gives bounds that do, and says what they assume: a program of
    less than 2^63 bytes. It doesn't hold on a machine with 31-bit integers,
-   which [Target](vox/translate/target.ml) accepts.
+   which [Target](vox/translate/target.ml) accepts. Since 30 December Vox
+   doesn't rely on it there ([a test](vox/build/test/width.ml)).
 7. **The comparison of two readings can pass without comparing.** It counts a
    function as agreeing when either side needs more than 300 calls, and
    nobody counts the comparisons that were made. It also starts after several
@@ -326,9 +327,9 @@ is measured on code that we didn't write.
 
 24. **The release doesn't run every test.** `make vox-release` left out the
     tests of the reader and the report, and with them the comparison with the
-    compiled program. It runs them since 30 December. Three test programs are
-    built and never run. The test in VS Code and the install tests are run by
-    hand. The repository has no CI.
+    compiled program. It runs them since 30 December. Three test programs
+    were built and never run, and are gone now. The test in VS Code and the
+    install tests are run by hand. The repository has no CI.
 25. **No test changes the source by itself.** The 432 edits of examples in
     the tests are the mistakes their authors thought of. The random programs
     know only `int` and `int list`, and all of them are inside what Vox
@@ -359,14 +360,45 @@ is measured on code that we didn't write.
 ### Found after the review
 
 32. **A rule that Vox proves for a library can fail in a check of its
-    client** (run). A library has a record, a function that keeps a number
-    between 0 and 100, and a rule that says so with two comparisons.
-    `vox check box.ml` proves the rule. `vox check user.ml --using box.ml`
-    stops with `V302` at the rule in `box.mli`, also for a client that
-    doesn't need the rule. A client that shares a type with its library is
-    checked together with the library's code, and the rule is proved again
-    there. Why that proof fails isn't found yet. With one comparison in the
-    rule, or without the record, both checks pass. Vox 0.8.1 does the same.
+    client** (run). A library has a record, a function that returns it with
+    a number kept between 0 and 100, and a rule that says so with two
+    comparisons. `vox check box.ml` proves the rule.
+    `vox check user.ml --using box.ml` stops with `V302` at the rule in
+    `box.mli`, also for a client that doesn't need the rule. Vox 0.8.1 does
+    the same.
+
+    The cause is that Vox translates a library in one way when it is checked
+    alone, and in another when a client uses it. Alone, a function that
+    compares integers next to a record goes to the prover for arithmetic
+    (`compared` in [Groups](vox/translate/groups.ml)). For a client it
+    stays with the prover for data, because a client that links to the
+    library's proof can only use its records as plain data. That prover
+    settles a comparison by splitting the integer into negative, zero and
+    positive. This is enough for 0 and 1, and not for 100.
+
+    Nobody needs this library's proof in that form, though. A client that
+    shares its type gets copies of what it uses
+    ([Imported](vox/translate/imported.ml)). So does any other client,
+    because the library has a type of its own and a rule (`connection` in
+    [Translate](vox/translate/translate.ml)). A client that maps a function
+    of the library over an array in parallel has the library's part in its
+    own run ([Data_link](vox/translate/data_link.ml)). So Vox picked the
+    weaker form for a reader that isn't there. With the rule on a function
+    from integer to integer in the same library, both checks passed.
+
+    Fixed on 30 December. When the form for clients has no proof, a library
+    with a type of its own or a list gets the proof that it has alone, and
+    its result says so.
+    [The test](vox/command/test/alone.t) has three clients, a kept proof
+    and a rule that is false.
+
+33. **The recorded tests of the translation aren't tied to the reader.** Some
+    2,000 lines in [vox/translate/test](vox/translate/test/) each hold what
+    the reader said about a program, and the proof that Vox made of it. None
+    holds the program. A test program, `recompile`, once read the programs
+    again and compared. Its folders were never in the repository, and those
+    that we still have lack the sources. So if the reader says something
+    else today about such a program, these tests still pass.
 
 ## Ideas
 
