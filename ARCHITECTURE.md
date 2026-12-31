@@ -2496,7 +2496,7 @@ it. What it uses from outside comes first among its
 parameters. The functions of `List` are [written
 out](vox/reader/lists.ml) in the same way, so neither prover has a
 rule about them. [A test](vox/reader/test/compare_compiled.ml)
-compares 158,610 calls with the compiled program. Some of them are
+compares 320,295 calls with the compiled program. Some of them are
 of [random programs](vox/reader/test/random_programs.ml), with loops,
 exceptions and functions inside each other. `List.length`
 stops at `max_int`. No list is that long, because each element

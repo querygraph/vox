@@ -37,17 +37,17 @@ an input that breaks one. A rule is a Boolean function in OxCaml.
        rules that a person approved ········· changed or gone (V306)
 ```
 
-| Folder | Lines | Job | Does a proof depend on it? |
+| Folder | Lines, without tests | Job | Does a proof depend on it? |
 | --- | ---: | --- | --- |
 | [vox/reader](vox/reader/) | 5,800 | Read the compiler's typed program into a small language | Yes |
-| [vox/translate](vox/translate/) | 17,300 and 3,000 of AnTT | Write the model, the statements and the proofs. Find counterexamples | The model and the statements: yes, about 7,700 lines by our count. The search: no |
+| [vox/translate](vox/translate/) | 17,500 and 3,000 of AnTT | Write the model, the statements and the proofs. Find counterexamples | The model and the statements: yes, about 7,700 lines by our count. The search: no |
 | [vox/solver](vox/solver/) | 200 | Find certificates for linear arithmetic | No. The kernels check each certificate |
-| [vox/kernels](vox/kernels/) | 500 | Send the files to both kernels and read their answers | Yes |
-| [vox/build](vox/build/) | 1,300 | Compile privately, keep results by their inputs | Yes |
+| [vox/kernels](vox/kernels/) | 450 and 200 of shell | Send the files to both kernels and read their answers | Yes |
+| [vox/build](vox/build/) | 1,200 | Compile privately, keep results by their inputs | Yes |
 | [vox/report](vox/report/) | 1,300 | Say what was proved, about which bytes. Compare approved rules | Yes |
-| [vox/command](vox/command/) | 1,700 | The `vox` command, the editor's worker, the language server | In part |
-| [editors](editors/) | 4,000 of TypeScript | The VS Code extension. Its core is shared with Rox through grotto | It checks the report again |
-| [aurox](aurox/) | 800 | Parallel operations with proved promises | Its scheduler is trusted code with reviewed statements |
+| [vox/command](vox/command/) | 1,300 | The `vox` command, the editor's worker, the language server | In part |
+| [editors](editors/) | 2,500 of TypeScript | The VS Code extension. Its core is shared with Rox through grotto | It checks the report again |
+| [aurox](aurox/) | 450 | Parallel operations with proved promises | Its scheduler is trusted code with reviewed statements |
 
 [vox/suite](vox/suite/) and [vox/dev](vox/dev/) are for developers of Vox.
 
@@ -111,7 +111,7 @@ that shares little with the first has to agree with it:
 - [Cases](vox/translate/cases.ml) compares the cases of a function with its
   body without inputs.
 - [Tests](vox/reader/test/compare_compiled.ml) compare Vox's interpreter with
-  the compiled program on 158,610 calls, and
+  the compiled program on 320,295 calls, and
   [the arithmetic](vox/translate/test/native_meaning.ml) with the machine at
   its limits.
 - `vox diagnose --run` repeats a counterexample in the compiled program, which
@@ -203,10 +203,11 @@ is measured on code that we didn't write.
    skipped the second line, and [the reader](vox/reader/constants.ml) gave
    clients the last constant of the name, not its last value. Vox then proved
    that a client returns 10, with both kernels, and the compiled program
-   returned 1075. Vox 0.8.0 has this. The reader now gives a client a constant
-   only if it is still the value of its name at the end of the library, and
-   [a test](vox/command/test/shadowed.t) keeps it so. The kernels were right
-   all along: they checked the proof of a model that wasn't the program.
+   returned a number above 1,000. Vox 0.8.0 has this. The reader now gives a
+   client a constant only if it is still the value of its name at the end of
+   the library, and [a test](vox/command/test/shadowed.t) keeps it so. The
+   kernels were right all along: they checked the proof of a model that
+   wasn't the program.
 
 ### Where a user can be misled
 
@@ -327,8 +328,8 @@ is measured on code that we didn't write.
     compiled program. Three test programs are built and never run. The test
     in VS Code and the install tests are run by hand. The repository has no
     CI.
-25. **No test changes the source by itself.** The 432 edits are the mistakes
-    their authors thought of. The random programs know only `int` and
+25. **No test changes the source by itself.** The 432 edits of examples in
+    the tests are the mistakes their authors thought of. The random programs know only `int` and
     `int list`, and all of them are inside what Vox reads. The larger runs,
     their scripts and the saved timings are outside the repository.
 26. **Tests pin text where they should check validity.** The solver's tests

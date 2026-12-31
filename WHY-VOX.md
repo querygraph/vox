@@ -267,7 +267,7 @@ What it does worse:
 More than the kernels. This is the whole list.
 
 - **The translation.** About 5,800 lines of OxCaml read the compiler's typed
-  program. About 17,300 more lines and 3,000 lines of AnTT write the model,
+  program. About 17,500 more lines and 3,000 lines of AnTT write the model,
   the statements and the proofs. The proofs needn't be trusted. The model and
   the statements must be right, and the code doesn't keep them apart from the
   rest yet. By our count they are about 7,700 of those lines. There is no

@@ -176,7 +176,7 @@ example pins its cost.
 **Why.** About 13,500 lines must be right for a proof to mean what it says,
 and nothing marks where they end. Some checks pass when they shouldn't
 ([findings 1, 4 to 9 and 16](DESIGN.md#what-the-review-found)). This is where
-[V's "Trust less"](VERIFIED_OXCAML.md) continues.
+["Trust less"](VERIFIED_OXCAML.md#trust-less) in the plan continues.
 
 **What, cheapest first.**
 
