@@ -105,22 +105,23 @@ let report unit_name (info : Cmt_format.cmt_infos) fields =
            "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
            "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length] @ fields)
 
-(* The implementation of a library, next to its interface. *)
-let implementation libraries (unit_name,interface) =
+(* The implementation of a library, next to its interface: the names of its submodules, its items
+   as they are written, and the same items as if all of them stood at the top level. *)
+let implementation libraries (_,interface) =
   let info = Cmt_format.read_cmt (Filename.remove_extension interface ^ ".cmt") in
   match info.cmt_annots with
-  | Implementation s -> unit_name,snd (Submodules.flatten ~libraries s.str_items)
+  | Implementation s -> let names,flat = Submodules.flatten ~libraries s.str_items in names,s.str_items,flat
   | _ -> failwith "expected complete implementation"
 
 let aliases libraries =
-  let types library = let unit_name,items = implementation libraries library in unit_name,Submodules.types items in
+  let types (unit_name,_ as library) = let _,_,flat = implementation libraries library in unit_name,Submodules.types flat in
   List.concat_map (fun library -> Aliases.library (types library)) libraries
 
 (* The constants that a library exports. *)
-let constants libraries library =
+let constants libraries (unit_name,_ as library) =
   let exported = List.map (fun (_,path) -> Path.last path) (Submodules.exported library).values in
-  let unit_name,items = implementation libraries library in
-  Constants.library unit_name ~exported items
+  let names,written,flat = implementation libraries library in
+  Constants.library unit_name ~exported ~offered:(Submodules.offered names written) flat
 
 let read_signature ~libraries ~temporary ~inside ~implementation source file =
   let providers = List.map fst libraries in

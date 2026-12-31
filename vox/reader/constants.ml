@@ -103,13 +103,13 @@ let write_out libraries items =
   let known,items = List.fold_left next (libraries,[]) items in
   known,List.rev items
 
-(* What a library's interface exports of them. The names of the compiler are unique inside one
-   unit, and the last value of a name is the one that is exported. *)
-let library unit_name ~exported items =
+(* What a library's interface exports of them. The library exports the last value that it binds
+   to a name, and that one may be no constant. So a constant counts only if it is among
+   [offered], the bindings that are the last of their names. *)
+let library unit_name ~exported ~offered items =
   let unit = Path.Pident (Ident.create_persistent unit_name) in
   let known,_ = write_out [] items in
-  let last = List.fold_left (fun seen (path,value) ->
+  List.filter_map (fun (path,value) ->
     let name = Path.last path in
-    if List.mem_assoc name seen then seen else (name,value) :: seen) [] known in
-  List.filter_map (fun (name,value) ->
-    if List.mem name exported && portable value then Some (Path.Pdot (unit,name),value) else None) last
+    if List.mem name exported && List.exists (Path.same path) offered && portable value then Some (Path.Pdot (unit,name),value)
+    else None) known
