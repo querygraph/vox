@@ -16636,8 +16636,31 @@ source control, next to the code or above it, and check it in every build.
 vox check . --approved vox-approvals.json
 ```
 
-Vox stops at a rule that changed or is gone. It
-never writes this file, so a new rule needs a person.
+Vox stops at a rule that changed or is gone. Its report also
+names each rule that the file doesn't have, such as the first
+rule of a new function. In the build that decides what ships,
+make that an error too:
+
+```sh
+vox check . --approved vox-approvals.json --strict
+```
+
+With `--strict`, every rule of a public function has to be in
+the file, and the project has to check every source that the
+file names. Otherwise a function could move to a new source
+under a weaker rule. The message gives the line to add once you
+have read the rule. Vox never writes this file, so each new rule
+needs a person.
+
+That holds as long as nobody can change the file or the build
+without a review. Give both to the people who answer for the rules.
+On GitHub, name them in a `CODEOWNERS` file, and require a review
+from code owners on the branch that you release from:
+
+```text
+/vox-approvals.json   @your-team/owners-of-the-rules
+/.github/workflows/   @your-team/owners-of-the-rules
+```
 
 On another computer, verify the file and run **Vox: Import Approved
 Rules…**. It shows you the rules that the code still has, and you choose

@@ -79,7 +79,7 @@ type checked = {
   project : Builds.project option;
   expected : Result.expected list;
   reviews : Result.review list;
-  approved : Approved.t list;
+  approved : Result.approvals option;
 }
 
 let check =
@@ -93,13 +93,17 @@ let check =
            ~doc:"Describe a public rule, or require the digest that somebody approved.") in
   let approved =
     Arg.(value & opt (some file) None & info [ "approved" ] ~docv:"FILE"
-           ~doc:"Require every rule in a file that the editor exported to be the one that was approved.") in
+           ~doc:"Require every rule in a file that the editor exported to be the one that was approved. The report names the rules that the file doesn't have.") in
+  let strict =
+    Arg.(value & flag & info [ "strict" ]
+           ~doc:"With --approved, also require the file to have every rule that the check finds, and a project to check every file that it names.") in
   Cmd.v (Cmd.info "check" ~doc)
   @@
   let+ path = target ~doc:"An implementation, or a folder with vox.project.json." and+ as_json and+ jobs and+ cases and+ using and+ only
-  and+ summary and+ expect and+ review and+ approved in
+  and+ summary and+ expect and+ review and+ approved and+ strict in
   let run () =
     if cases < 0 then failwith "expected a nonnegative case budget";
+    if strict && approved = None then failwith "use --strict with --approved FILE";
     let expect = Result.parse_expected expect and review = Result.parse_reviews review in
     let project, entries =
       if whole_project ~using ~only path then
@@ -110,16 +114,16 @@ let check =
     let source = if project = None then Filename.basename path else Manifest.file in
     { results; project; expected = Result.confirm ~source results expect; reviews = Result.review ~source results review;
       approved =
-        (match approved with
-         | None -> []
-         | Some approvals ->
-           let folder = if project = None then Filename.dirname path else path in
-           Result.approved ~folder ~approvals (In_channel.with_open_bin approvals In_channel.input_all) results) } in
+        Option.map
+          (fun approvals ->
+            let folder = if project = None then Filename.dirname path else path in
+            Result.approved ~strict ~whole:(project <> None) ~folder ~approvals (In_channel.with_open_bin approvals In_channel.input_all) results)
+          approved } in
   let to_json c : Json.t =
     let extra =
       Json.nonempty "expectations" (fun l -> `List (List.map Result.expected_json l)) c.expected
       @ Json.nonempty "reviews" (fun l -> `List (List.map Result.review_json l)) c.reviews
-      @ Json.nonempty "approvals" (fun l -> `List (List.map Approved.json l)) c.approved in
+      @ Option.fold ~none:[] ~some:Result.approvals_json c.approved in
     let main : Json.t =
       match c.project with
       | _ when summary -> Result.summary_json c.results
@@ -136,7 +140,7 @@ let check =
      | false, Some p ->
        List.iter (fun (r : Result.t) -> print (("Target " ^ Entry.name r.entry) :: Text.full r)) c.results;
        print [ "Link directory " ^ p.folder ]);
-    print (List.map Text.expected c.expected @ List.concat_map Text.review c.reviews @ Text.approved c.approved) in
+    print (List.map Text.expected c.expected @ List.concat_map Text.review c.reviews @ Option.fold ~none:[] ~some:Text.approved c.approved) in
   finish ~command:"check" ~as_json ~hint:(next_step path ~using) ~to_json ~to_text (Outcome.run ~jobs run)
 
 let build =

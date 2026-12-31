@@ -156,35 +156,81 @@ let review ~source results requests =
     { subject; rule; matched = approved <> None; places = List.length found; callers = callers subject results } in
   List.map one requests
 
-(* The rules in the text of [approvals], a file of approved rules. [folder] has the sources. *)
-let approved ~folder ~approvals text results =
+(* How a check stands against a file of approved rules. [others] are the rules that the check found and the
+   file doesn't name: each function, and its source as the file would name it. *)
+type approvals = { name : string; rules : Approved.t list; others : (string * string) list }
+
+(* The rules in the text of [approvals], a file of approved rules. [folder] has the sources.
+
+   This holds each rule of the file to the code. With [strict], it also holds the code to the file. Every rule
+   that these checks found has to be there, so that the first rule of a function needs an approval as well. And
+   the checks of a [whole] project have to cover every file that it names. Otherwise a function can leave for
+   a file that the project lists no more, and its rule is held to nothing. *)
+let approved ?(strict = false) ~whole ~folder ~approvals text results =
   let units = List.concat_map (fun r -> r.units) results in
+  let home = Filename.dirname approvals and name = Filename.basename approvals in
+  let real (u : Functions.unit_) = Unix.realpath (Filename.concat folder u.file) in
   let inside file =
-    let path name = Filename.concat (Filename.dirname approvals) name in
-    let same (u : Functions.unit_) = Sys.file_exists (path file) && Unix.realpath (path file) = Unix.realpath (Filename.concat folder u.file) in
-    List.find_opt same units in
+    let path = Filename.concat home file in
+    List.find_opt (fun u -> Sys.file_exists path && Unix.realpath path = real u) units in
+  (* A source as the file names it: by its path from the file's own folder, with [/]. One outside has no name. *)
+  let named u =
+    let root = Unix.realpath home ^ "/" and place = real u in
+    if String.starts_with ~prefix:root place then Some (Str.string_after place (String.length root)) else None in
+  (* A rule that [review] can describe: a public function has it, and this check has its proof. *)
+  let offered (row : Functions.row) = row.promise = Some (observed (Some row)) in
+  let subject (row : Functions.row) = Vox_translate.Text.dotted row.func in
+  let digest (u : Functions.unit_) subject = (List.hd (review ~source:u.file results [ u.unit_name ^ "." ^ subject, None ])).rule.digest in
   let now file subject =
     let u = Option.get (inside file) in
-    let public (row : Functions.row) = row.func = Vox_translate.Text.undotted subject && observed (Some row) = Option.value row.promise ~default:"" in
-    if not (List.exists public u.rows) then None
-    else match review ~source:file results [ u.unit_name ^ "." ^ subject, None ] with
-      | [ { rule; _ } ] -> Some rule.digest
-      | _ -> None in
-  let name = Filename.basename approvals in
-  let found =
+    let plain = Vox_translate.Text.undotted subject in
+    if List.exists (fun (row : Functions.row) -> row.func = plain && offered row) u.rows then Some (digest u subject) else None in
+  let rules =
     Approved.compare_ (Approved.read ~name text) ~now ~checked:(fun file -> inside file <> None)
-      ~exists:(fun file -> Sys.file_exists (Filename.concat (Filename.dirname approvals) file)) in
-  (match List.filter (fun rule -> not (Approved.held rule)) found with
+      ~exists:(fun file -> Sys.file_exists (Filename.concat home file)) in
+  let also others = if others = [] then "" else ". Also look at " ^ String.concat ", " (List.map (fun (subject, file) -> subject ^ " in " ^ file) others) in
+  let places = List.map (fun (t : Approved.t) -> t.subject, t.file) in
+  (match List.filter (fun rule -> not (Approved.held rule)) rules with
    | [] -> ()
    | first :: others ->
-     let row = Option.bind (inside first.file) (fun u -> List.find_opt (fun (row : Functions.row) -> row.func = Vox_translate.Text.undotted first.subject) u.rows) in
+     let plain = Vox_translate.Text.undotted first.subject in
+     let row = Option.bind (inside first.file) (fun u -> List.find_opt (fun (row : Functions.row) -> row.func = plain) u.rows) in
      fail ?span:(Option.map (fun (r : Functions.row) -> r.span) row) ~file:first.file ~code:"V306" "%s %s in %s%s%s" first.subject
        (if first.standing = Gone then "has no rule any more, but it was approved" else "has another rule than the one approved") name
        (match inside first.file with
-        | Some u when first.standing = Changed -> Printf.sprintf ". Use --review %s.%s to read it" u.unit_name first.subject
+        | Some u when first.standing = Changed ->
+          Printf.sprintf ". Use --review %s.%s to read it. Its digest is %s" u.unit_name first.subject (digest u first.subject)
         | _ -> "")
-       (if others = [] then "" else ". Also look at " ^ String.concat ", " (List.map (fun (t : Approved.t) -> t.subject ^ " in " ^ t.file) others)));
-  found
+       (also (places others)));
+  (match List.filter (fun (t : Approved.t) -> strict && whole && t.standing = Not_checked) rules with
+   | [] -> ()
+   | first :: others ->
+     fail ~file:name ~code:"V306" "%s in %s is approved here, but the project doesn't check %s. Add the file to the project, or take the rule out%s"
+       first.subject first.file first.file (also (places others)));
+  (* The rules of these checks that the file doesn't name, each once. A library can be in several checks. *)
+  let unapproved =
+    let listed = List.filter_map (fun (t : Approved.t) -> Option.map (fun u -> real u, Vox_translate.Text.undotted t.subject) (inside t.file)) rules in
+    let own (u : Functions.unit_) =
+      let place = real u in
+      List.filter_map (fun (row : Functions.row) -> if offered row && not (List.mem (place, row.func) listed) then Some (place, u, row) else None) u.rows in
+    let once kept ((place, _, (row : Functions.row)) as rule) =
+      if List.exists (fun (other, _, (r : Functions.row)) -> other = place && r.func = row.func) kept then kept else kept @ [ rule ] in
+    List.map (fun (_, u, row) -> u, row) (List.fold_left once [] (List.concat_map own units)) in
+  let others = List.map (fun ((u : Functions.unit_), row) -> subject row, Option.value (named u) ~default:u.file) unapproved in
+  (match unapproved with
+   | (u, row) :: _ when strict ->
+     let file = match named u with
+       | Some file -> file
+       | None -> failwith (Printf.sprintf "%s has to be in a folder that holds %s, which has a rule" name u.file) in
+     let entry : Json.t = `Assoc [ "file", Json.text file; "function", Json.text (subject row); "digest", Json.text (digest u (subject row)) ] in
+     fail ~span:row.span ~file ~code:"V306" "%s has a rule that %s doesn't have. Read it with --review %s.%s, and if it is the rule that you want, add %s there%s"
+       (subject row) name u.unit_name (subject row) (Yojson.Safe.to_string entry) (also (List.tl others))
+   | _ -> ());
+  { name; rules; others }
+
+let approvals_json a : (string * Json.t) list =
+  let other (subject, file) : Json.t = `Assoc [ "file", Json.text file; "function", Json.text subject ] in
+  Json.nonempty "approvals" (fun l -> `List (List.map Approved.json l)) a.rules @ Json.nonempty "unapproved" (fun l -> `List (List.map other l)) a.others
 
 let review_json r : Json.t =
   `Assoc

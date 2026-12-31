@@ -116,18 +116,49 @@ The editor exports the approved rules of a project to a file. Vox holds the code
   $ vox check team/src/good.ml --approved team/rules.json --json | grep -o '"approvals.*' | cut -d']' -f1
   "approvals":[{"file":"src/good.ml","function":"limit","standing":"approved"},{"file":"other.ml","function":"limit","standing":"not checked"}
   $ cp -f good.ml team/src/good.ml
-  $ vox check team/src/good.ml --approved team/rules.json
-  src/good.ml:3:1: V306 limit has another rule than the one approved in rules.json. Use --review Good.limit to read it
-  [1]
+  $ vox check team/src/good.ml --approved team/rules.json > said 2>&1; echo $?
+  1
+  $ sed "s/[0-9a-f]\{64\}/DIGEST/" said
+  src/good.ml:3:1: V306 limit has another rule than the one approved in rules.json. Use --review Good.limit to read it. Its digest is DIGEST
+
+The digest in the message is the one of the rule as it is now. A person who wants that rule puts it into the file.
+
+  $ (rule=$(grep -o '[0-9a-f]\{64\}' said); approve "$(rule src/good.ml limit)")
+  $ vox check team/src/good.ml --approved team/rules.json | grep Approved
+  Approved rules that still hold 1
   $ approve "$(rule src/good.ml limit),$(rule src/good.ml small),$(rule src/lost.ml limit)"
-  $ vox check team/src/good.ml --approved team/rules.json
-  src/good.ml:3:1: V306 limit has another rule than the one approved in rules.json. Use --review Good.limit to read it. Also look at small in src/good.ml, limit in src/lost.ml
-  [1]
+  $ vox check team/src/good.ml --approved team/rules.json 2>&1 | sed "s/[0-9a-f]\{64\}/DIGEST/"
+  src/good.ml:3:1: V306 limit has another rule than the one approved in rules.json. Use --review Good.limit to read it. Its digest is DIGEST. Also look at small in src/good.ml, limit in src/lost.ml
   $ approve "$(rule ../good.ml limit)"; vox check team/src/good.ml --approved team/rules.json
   V301 Vox check failed. rules.json names ../good.ml in a way that isn't portable
   [1]
   $ echo '{}' > team/rules.json; vox check team/src/good.ml --approved team/rules.json
   V301 Vox check failed. rules.json doesn't have rules approved for Vox
+  [1]
+
+The code is held to the file as well. The report names a rule that the file doesn't have. With --strict
+that is an error, which gives the line to add.
+
+  $ approve ""; vox check team/src/good.ml --approved team/rules.json | tail -n 2
+  Rules that rules.json doesn't have 1
+    limit in src/good.ml
+  $ vox check team/src/good.ml --approved team/rules.json --json | grep -o '"unapproved.*' | cut -d']' -f1
+  "unapproved":[{"file":"src/good.ml","function":"limit"}
+  $ vox check team/src/good.ml --approved team/rules.json --strict > said 2>&1; echo $?
+  1
+  $ sed "s/[0-9a-f]\{64\}/DIGEST/" said
+  src/good.ml:3:1: V306 limit has a rule that rules.json doesn't have. Read it with --review Good.limit, and if it is the rule that you want, add {"file":"src/good.ml","function":"limit","digest":"DIGEST"} there
+  $ approve "$(grep -o '{.*}' said),$(rule other.ml limit)"
+  $ vox check team/src/good.ml --approved team/rules.json --strict | tail -n 4
+  Approved rules that still hold 1
+  Approved rules of files outside this check 1
+    limit in other.ml
+  This check has no rule without an approval.
+  $ mkdir apart; approve ""; mv team/rules.json apart; vox check team/src/good.ml --approved apart/rules.json --strict
+  V301 Vox check failed. rules.json has to be in a folder that holds good.ml, which has a rule
+  [1]
+  $ vox check team/src/good.ml --strict
+  V301 Vox check failed. use --strict with --approved FILE
   [1]
 
 A changed file no longer agrees with a proof that somebody kept.

@@ -231,7 +231,15 @@ let review (r : Result.review) =
   @ some "  Callers that rely on it " r.callers.direct @ some "  Callers above those " r.callers.indirect
   @ [ line "  %s --review %s=%s" (if r.matched then "Matched" else "To require this contract, add") r.subject r.rule.digest ]
 
-let approved (found : Approved.t list) =
-  let count standing = List.length (List.filter (fun (t : Approved.t) -> t.standing = standing) found) in
-  let some n text = if n = 0 then [] else [ line text n ] in
-  some (count Approved) "Approved rules that still hold %d" @ some (count Not_checked) "Approved rules of files outside this check %d"
+(* What was compared, and by name what wasn't: the approved rules of sources outside the check, and the rules of
+   the check that the file doesn't have. *)
+let approved (a : Result.approvals) =
+  let standing s = List.filter_map (fun (t : Approved.t) -> if t.standing = s then Some (t.subject, t.file) else None) a.rules in
+  let some rules text = if rules = [] then [] else [ line text (List.length rules) ] in
+  let each = List.map (fun (subject, file) -> line "  %s in %s" subject file) in
+  let outside = standing Not_checked in
+  some (standing Approved) "Approved rules that still hold %d"
+  @ some outside "Approved rules of files outside this check %d" @ each outside
+  @ match a.others with
+    | [] -> [ "This check has no rule without an approval." ]
+    | others -> line "Rules that %s doesn't have %d" a.name (List.length others) :: each others
