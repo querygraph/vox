@@ -1,6 +1,58 @@
 # Vox development handoff
 
-## Resume · 2026-12-30 · Vox 0.8.1 is out, and the first repairs of the review
+## Resume · 2026-12-30 · The strict mode is on main, and eight answers from the user
+
+**State on 2026-12-30, 23:50.** Rat passed on the user's order to wrap up, so work stopped here. No run of this
+session is left, and nothing waits in a worktree except what this list names.
+- Vox 0.8.1 is the release, and nothing about it changed: the tag `v0.8.1` is f74a171, the release on GitHub has 8
+  files, and the download page serves them (`gh-pages` 4dc84df). The built files are in dev-v8/release-0.8.1-fixed.
+- `main` is ahead of the release now, without a tag. The user said yes to merging `joined-strings` into it, so that
+  WHY-VOX, DESIGN and ROADMAP show there. So the Guide and WHY-VOX on `main` describe a few things that 0.8.1
+  doesn't have: `--strict`, a report that says when it used an earlier result, and the proof that a library has
+  alone. WHY-VOX says of `--strict` that it comes with the release after 0.8.1.
+- `vox check --approved FILE --strict` is done (79d68a9, f6f92f2). Every rule of a public function has to be in
+  the file, and a project has to check every file that the file names. Without `--strict` the report lists both.
+  Tests: `vox/command/test/check.t` and the end of `examples/fares/test.t`, which has both ways around an approval
+  from finding 2. f6f92f2 passed every check on the Intel Mac and on Linux: unit tests, Guide, `dev words`, suite
+  and all examples.
+- The release page of 0.8.0 opens with the note about the wrong proof, which the user approved. The page's text
+  from before is in session-notes/scratch/0.8.0-notes-before.md.
+- grotto has pull request 15 for `approve-asks` (7eae28b): the editor asks before it records an approval. Merging
+  it needs the user's word. Vox's branch `approve-asks` (c66093a, worktree dev-v8/approve) is local. It lies on
+  f6f92f2 and hasn't been tested since that rebase. After grotto merges, copy the core again with
+  `node editors/vscode/dev/core.ts GROTTO`, so that core.json names a commit of grotto's main, run the editors'
+  44 unit tests and `node editors/vscode/test/try.ts vox`, then push.
+- On Capitola, the settings file `~/.config/vox/tools.json` is in the Trash, and its text is kept in
+  session-notes/scratch/capitola-tools.json. The container `vox-antt-61008ed2` in Docker Desktop is removed.
+  `vox-apple-test` is still there, stopped. `~/.local/bin/vox` there links to a script from before 0.8.0 that no
+  longer runs: install 0.8.1 before the next test there.
+- The first OCaml packages for the den. Nothing is published, and each needs the user's yes by name.
+  - Aurox is roadmap item 11, unchanged.
+  - Oxtail is a new local repository, ~/src/oxtail (547e548, no remote). It has `Varray`, `Byte_vector` and
+    `Pair_memo` of LeanOx at 485cf971, byte for byte, and LeanOx's tests of them, which pass with OxCaml 5.4.0.
+    `vox verdicts` gives `unknown` for all 30 functions: fields that change, atomic fields, and a constructor with
+    named parts. So it is no voxie yet, and its README says so. Oxtail is a working name. opam's repository has an
+    `oxbow` and a `varray` already. LeanOx is unchanged and keeps its copies.
+  - The first library from opam's repository gets rules of ours beside the author's unchanged code: the user chose
+    that. None is chosen yet. The first candidate fell out, since Vox proves none of its 11 functions as they are.
+    Notes on it are in ~/work/vox/bin_tree, with a message to its author that the user reads before anything is
+    sent. A rule's predicate has to be in the same `.ml` as its function today. So rules beside an unchanged file
+    have to be laws in a module of ours that uses the library, with `--using`. Try that on a small library first.
+  - A module that is verified only in part counts as a voxie, if its open functions are always listed. The user
+    confirmed it. grotto's MULTILINGUAL-ROX-RAT-DEN.md has it as decision 5.
+- Next, in this order:
+  1. grotto's pull request 15, then Vox's `approve-asks` as above.
+  2. The first library from opam's repository, with laws beside it.
+  3. The rest of roadmap item 1: the format `approved-rules-2`, and `--strict` in Rox with one paragraph in
+     grotto's COMMON.md for both tools.
+  4. Roadmap item 2: a witness for `requires`. `vox/translate/trial.ml` already runs small inputs.
+  5. The two findings that were run and are still open: a rule that allows no input, and a prepared folder in
+     `_build/vox` that passes for a proof.
+- The worktree dev-v8/strict and its branch `strict-approvals` are the same commit as f6f92f2 and can go.
+- After `. oracle/env.sh` the shell variable `S` is a scratch folder. Don't use that name for anything else.
+- Next check to repeat: `zsh session-notes/scratch/until-done.sh free.sh zsh session-notes/scratch/native-full.sh`
+  on the Mac, and `linux.sh bash /home/vox/vox-linux/natb.sh joined-strings` with a new bundle `nat.bundle` in the
+  container.
 
 **State on 2026-12-30, 23:05.**
 - Vox 0.8.1 is released: `main` and the tag `v0.8.1` are f74a171, the release on GitHub has 8 files, and the download
