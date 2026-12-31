@@ -1,6 +1,49 @@
 # Vox development handoff
 
-## Resume · 2026-12-26 · Preparing Vox 0.8.0
+## Resume · 2026-12-30 · Vox 0.8.1 is out, and the first repairs of the review
+
+**State on 2026-12-30, 23:05.**
+- Vox 0.8.1 is released: `main` and the tag `v0.8.1` are f74a171, the release on GitHub has 8 files, and the download
+  page serves them (`gh-pages` 4dc84df). It has the licenses of the libraries inside and the fix for the wrong proof.
+  Every check of its notes ran: unit tests, Guide, TypeSec comparison, suite and all examples on the Intel Mac and on
+  Linux; the installer's two tests on both and `test-install.sh` on Apple silicon; the extension's test in VS Code on
+  the Intel Mac. After publishing, the files of the release matched `SHA256SUMS`, and the installer from the public
+  page gave `vox 0.8.1` in a new home folder on all three. The built files are in dev-v8/release-0.8.1-fixed.
+- The release page of 0.8.0 has no warning yet. A draft is in session-notes/scratch/0.8.0-notice.md and in
+  ~/work/vox/vox-0.8.1. It waits for the user.
+- This branch has `main` merged in, so it is at version 0.8.1. Since the review it has an example for the Guide's
+  formula for chunks (`examples/chunks`), names that AnTT keeps and constructors like `None` in a type of the program
+  (`vox/command/test/reserved.t`, `dev words RATTLE`), reports that say when they used an earlier result
+  (`vox/command/test/store.t`), and eight sentences of the Guide about limits brought up to date.
+- Finding 32 is fixed: a library with a type of its own whose proof for callers fails gets the proof that it has
+  alone (`Checked.run`, `Translate.unlinked`, `"alone"` in result.json, `vox/command/test/alone.t`). Counts and
+  joined strings are for 63-bit integers only (`vox/build/test/width.ml`). The test programs `prove`, `recompile`
+  and `reviews` are gone, and finding 33 says what `recompile` guarded. 10e45d0 has all of this and passed
+  every check on the Intel Mac and on Linux: unit tests, Guide, `dev words`, suite and all examples.
+- `rox-0.3.0` is 2764bf1, the pin of Rox 0.3.0. It has the same fix as 0.8.1, and passes everything on the Intel Mac.
+- The editor's question before an approval is written and waits for a pull request. grotto has the branch
+  `approve-asks` (7eae28b, pushed, no pull request yet): `approveRule` shows the rule in a question, whoever calls
+  it, and an argument answers in a test of the extension only. Both toy tests pass in a real VS Code. Vox's local
+  branch `approve-asks` (worktree dev-v8/approve, not pushed) takes that core and passes `true` in test/host.ts.
+  The 44 unit tests of the editors and `node editors/vscode/test/try.ts vox` pass with a package built from it on
+  the Intel Mac. Don't merge it before grotto's pull request is merged, and then copy the core again with
+  `node editors/vscode/dev/core.ts GROTTO`, so that core.json names a commit of grotto's main. Its DESIGN.md will
+  conflict with the strict mode's in the paragraph of finding 2: keep both sentences.
+- In work, not committed: `vox check --approved FILE --strict` in the worktree dev-v8/strict (branch
+  `strict-approvals`). `Result.approved` also finds the rules of the check that the file doesn't name. The report
+  names them and the approved rules of sources outside the check. With `--strict` each is V306, and the message
+  for a new rule gives the line to add. Tests: `vox/command/test/check.t/run.t` and the end of
+  `examples/fares/test.t`, which has both ways around an approval from finding 2. Next there: read the result of
+  `dune build --root . --profile release @vox/command/test/check`, promote, run `dev guide`, commit, then every
+  check again on the Mac and on Linux.
+- Findings that were run and are still open: a rule that allows no input, and a prepared folder in `_build/vox`
+  that passes for a proof. After the strict mode, item 1 of the roadmap still has the format that shows what was
+  approved, `vox review --entry`, and the same option in Rox.
+- On Capitola, `~/.config/vox/tools.json` from the recordings of 21 December sends every Vox there to a container in
+  Docker Desktop. Docker's context there is colima now, so that Vox finds no container. The user decides.
+- After `. oracle/env.sh` the shell variable `S` is a scratch folder. Don't use that name for anything else.
+- Next check to repeat: `zsh session-notes/scratch/until-done.sh free.sh zsh session-notes/scratch/native-full.sh`
+  on the Mac, and `linux.sh bash /home/vox/vox-linux/natb.sh` with a new bundle `nat.bundle` in the container.
 
 **State on 2026-12-30, 20:45.**
 - A review of all code and documents is written down. [DESIGN.md](DESIGN.md) has the design as it stands and 31
