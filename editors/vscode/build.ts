@@ -20,7 +20,9 @@ function image(): Record<string, string> {
 if (process.argv.includes('--manifest')) {
   writeManifest(here)
 } else {
-  execFileSync('opam', ['exec', '--switch=5.4.0+ox', '--', 'dune', 'build', '--root', '.', '--profile', 'release', 'vox/command/vox.exe'], {cwd: root, stdio: 'inherit'})
+  execFileSync('opam', ['exec', '--switch=5.4.0+ox', '--', 'dune', 'build', '--root', '.', '--profile', 'release', 'vox/command/vox.exe', 'vox/dev/dev.exe'], {cwd: root, stdio: 'inherit'})
+  const program = path.join(root, '_build/program/vox')
+  execFileSync('opam', ['exec', '--switch=5.4.0+ox', '--', '_build/default/vox/dev/dev.exe', 'program', '_build/default/vox/command/vox.exe', program], {cwd: root, stdio: 'inherit'})
   const inside = (folder: string, from: string, names: string[]) => Object.fromEntries(names.map(name => [folder + '/' + name, path.join(from, name)]))
   const examples = inside('example', path.join(here, 'example'), ['volume.ml', 'privacy.ml', 'policy.ml', 'typesec.tar.gz'])
   const notices = {'LICENSE.txt': path.join(root, 'LICENSE'), 'NOTICE.txt': path.join(root, 'NOTICE'), 'THIRD-PARTY.txt': path.join(root, 'THIRD-PARTY.txt')}
@@ -28,7 +30,7 @@ if (process.argv.includes('--manifest')) {
   const aurox = inside('example/aurox', library, fs.readdirSync(library).filter(name => /^dune|\.mli?$/.test(name)))
   console.log(build({
     folder: here, types: path.join(here, '..'),
-    files: {...notices, 'tool/bin/vox': path.join(root, '_build/default/vox/command/vox.exe'), ...examples, ...aurox, ...image()},
+    files: {...notices, 'tool/bin/vox': program, ...examples, ...aurox, ...image()},
     programs: ['tool/bin/vox'], platform: `${process.platform}-${process.arch}`, out: path.join(root, '_build/vscode'),
   }))
 }

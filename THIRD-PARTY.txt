@@ -768,7 +768,7 @@ The programs for Linux use Debian's package 2:6.3.0+dfsg-3, those for the Mac Ho
 Both sources are in vox-gmp-sources.tar, beside the Vox release that brought the program.
 To use vox with another GMP, build it again from its complete source: replace libgmp.a on your computer, then
 run `dune build --root . --profile release vox/command/vox.exe`. The source is at
-https://github.com/querygraph/vox, under the tag of the release.
+https://github.com/querygraph/vox, under the release's tag, or the commit that `vox --version` names.
 
 --- COPYING.LESSERv3 ---
 		   GNU LESSER GENERAL PUBLIC LICENSE
