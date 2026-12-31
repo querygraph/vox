@@ -323,11 +323,11 @@ is measured on code that we didn't write.
 
 ### The tests
 
-24. **The release doesn't run every test.** `make vox-release` leaves out the
+24. **The release doesn't run every test.** `make vox-release` left out the
     tests of the reader and the report, and with them the comparison with the
-    compiled program. Three test programs are built and never run. The test
-    in VS Code and the install tests are run by hand. The repository has no
-    CI.
+    compiled program. It runs them since 30 December. Three test programs are
+    built and never run. The test in VS Code and the install tests are run by
+    hand. The repository has no CI.
 25. **No test changes the source by itself.** The 432 edits of examples in
     the tests are the mistakes their authors thought of. The random programs
     know only `int` and `int list`, and all of them are inside what Vox

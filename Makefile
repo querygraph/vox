@@ -183,7 +183,7 @@ vox-check:
 # Everything about the command that needs no prover, then the rest
 .PHONY: vox-test vox-examples
 vox-test:
-	$(VOX) @vox/system/runtest @vox/solver/runtest @vox/translate/runtest @vox/kernels/runtest @vox/build/runtest @aurox/runtest
+	$(VOX) @vox/system/runtest @vox/solver/runtest @vox/reader/runtest @vox/report/runtest @vox/translate/runtest @vox/kernels/runtest @vox/build/runtest @aurox/runtest
 	$(VOX) @vox/command/test/diagnose @vox/command/test/check
 
 vox-examples:
