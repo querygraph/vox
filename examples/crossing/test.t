@@ -177,7 +177,7 @@ A few names belong to the proof
 
   $ echo 'let use a = not a || a [@@vox.check]' > use.ml
   $ check use.ml
-  use.ml:1:1: V201 choose another name for use, because the proof already uses this one
+  use.ml:1:1: V201 choose another name for use, because AnTT keeps this word for itself
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ echo 'let _use a = not a || a [@@vox.check]' > use.ml

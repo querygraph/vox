@@ -35,6 +35,7 @@ let crate_file inputs name version = Printf.sprintf "%s/cargo/registry/%s-%s.cra
 let notice name = if name = "gcc-14-copyright" then "doc/gcc-14-base/copyright" else "common-licenses/" ^ name
 
 let fetch ~inputs ~rattle =
+  Words.check (shown rattle);
   let get path url sum =
     if not (Sys.file_exists path) then begin
       Vox_build.Files.make_folder (Filename.dirname path);
@@ -127,6 +128,7 @@ let system inputs =
   files @ List.map licence (digests "debianNotices") @ links, List.map source sources
 
 let build ~inputs ~rattle ~binaries ~rust folder =
+  Words.check (shown rattle);
   let runtime, sources = system inputs in
   let layer = archive (kernels ~inputs ~rattle ~binaries ~rust @ runtime) in
   let diff = Sha256.string layer in

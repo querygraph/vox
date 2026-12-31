@@ -61,6 +61,10 @@ $dev image fetch _build/portable-inputs "$RATTLE"
 $dev image build _build/portable-inputs "$RATTLE" "$ANTT_BIN" "$RUST_DOCS" _build/portable
 ```
 
+Both commands first compare the names that Vox refuses in a program with
+the words that AnTT keeps for itself at the pinned commit, and stop if
+the two lists differ. `$dev words "$RATTLE"` makes that comparison alone.
+
 With the current pins this gives the released image and source archive
 byte for byte on a Mac. The `gzip` of Linux compresses differently, so
 there the files inside are the same and the archive isn’t. It does not renew the pins. Review any
