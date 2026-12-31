@@ -3,7 +3,8 @@
    The result of [a ^ b] needs memory for all of its characters, so its length comes nowhere near
    [max_int]. If the memory runs out first, the program stops, as it does for a list that gets too
    long. The proof covers a string of any length, so there the sum of the two lengths stops at
-   [max_int]. The same goes for [String.length a + String.length b], see [Counts].
+   [max_int]. The same goes for [String.length a + String.length b], see [Counts]. All of this needs integers
+   of 63 bits. With fewer, [Translate] refuses a program that joins strings.
 
    The arguments get names here. The compiled program computes the last one first. *)
 open Program

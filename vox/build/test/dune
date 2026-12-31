@@ -1,7 +1,13 @@
-(executable
- (name hashes)
- (libraries vox_system))
+(data_only_dirs width)
+
+(executables
+ (names hashes width)
+ (libraries vox_build vox_system vox_translate yojson))
 
 (rule
  (alias runtest)
  (action (run ./hashes.exe %{dep:sha256.txt})))
+
+(rule
+ (alias runtest)
+ (action (run ./width.exe %{dep:width/count.ml} %{dep:width/join.ml})))

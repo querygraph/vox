@@ -5,7 +5,8 @@
    functions: [1 + length rest] becomes a sum that stops at [max_int], and no run can tell them apart.
 
    This assumes integers of 63 bits and a program with less than 2^63 bytes of memory. The processors that
-   OxCaml compiles for give a program less than 2^57. With integers of 31 bits it would be false.
+   OxCaml compiles for give a program less than 2^57. With integers of 31 bits it would be false, so [Decode]
+   leaves the sums of such a machine as they are.
 
    A cell of a list takes 24 bytes, so a list has less than 2^59 of them, and no string has more than 2^57
    characters. A sum of [several] such counts, as in [length a + length b], is below 2^61, and [max_int] is 2^62 - 1.

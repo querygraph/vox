@@ -219,5 +219,11 @@ let report j =
     && match if r.selected then None else r.signature with
       | None -> true
       | Some s -> List.exists (function Function_def g -> g.name = f.name | Data_type _ -> false) s.declarations in
-  let read r = let r = rename r in { r with declarations = Loops_apart.declarations (List.map Pieces.declaration (Counts.declarations ~exported:(exported r) r.declarations)) } in
+  (* Memory ends before a count of elements comes near [max_int], if integers have 63 bits: see [Counts]. With
+     fewer, a sum of counts stays an addition that can overflow. *)
+  let counted (r : report) =
+    match r.target with
+    | Some { int_bits; _ } when int_bits <> 63 -> r.declarations
+    | _ -> Counts.declarations ~exported:(exported r) r.declarations in
+  let read r = let r = rename r in { r with declarations = Loops_apart.declarations (List.map Pieces.declaration (counted r)) } in
   { (read r) with libraries = List.map read r.libraries }

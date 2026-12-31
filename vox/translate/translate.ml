@@ -37,6 +37,17 @@ let provider ~file (report : Decode.report) =
 let source (library : Decode.report) =
   String.uncapitalize_ascii Yojson.Safe.Util.(to_string (member "unit" library.compiled)) ^ ".ml"
 
+(* The new string of [a ^ b] needs memory for all of its characters, so the two lengths together stay below
+   [max_int] if integers have 63 bits: see [Pieces]. With fewer, the compiled program can stop here with an
+   exception. *)
+let joins_fit ~file (report : Decode.report) =
+  let joins (e : expr) = match e.term with Primitive { name = "^"; _ } -> true | _ -> false in
+  match report.target with
+  | Some { int_bits; _ } when int_bits <> 63 ->
+    let found = List.find_opt joins (List.concat_map expressions (functions report.declarations)) in
+    Option.iter (fun (e : expr) -> Issue.unsupported ~file e.span "join strings only where integers have 63 bits") found
+  | _ -> ()
+
 let visible ~file report =
   let of_library (library : Decode.report) : Imported.library =
     let file = source library in
@@ -219,6 +230,7 @@ let with_all_they_need (project : project) names =
 let translated ~moved ~cases ({ file; report; offered; uses; _ } as project) =
   let budget = ref cases in
   List.iter (fun library -> provider ~file:(source library) library) report.libraries;
+  List.iter (fun (file, report) -> joins_fit ~file report) (modules project);
   match connection project with
   | Linked { protocol; client; libraries } ->
     let named file = Option.value (List.assoc_opt file uses) ~default:[] in
