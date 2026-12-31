@@ -1,7 +1,8 @@
 # Working on Vox
 
-Vox lives in querygraph/vox. Keep the design and executable plan in
-`VERIFIED_OXCAML.md`. Use `FIRSTPAIR.md` when working on the Vox Guide,
+Vox lives in querygraph/vox. Keep the design as it stands in `DESIGN.md`,
+the next improvements in `ROADMAP.md`, and the executable plan with the
+record of each milestone in `VERIFIED_OXCAML.md`. Use `FIRSTPAIR.md` when working on the Vox Guide,
 its examples, artwork or publication. The public package is `aurox`,
 its module is `Aurox` and the command is `vox`.
 

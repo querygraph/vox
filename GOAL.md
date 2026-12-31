@@ -3,8 +3,9 @@
 **Make OxCaml the fastest and most beautiful language in which to write
 verified parallel software.**
 
-[VERIFIED_OXCAML.md](VERIFIED_OXCAML.md) is the design and executable
-plan for Vox, verified parallel programming with AnTT and OxCaml.
+[DESIGN.md](DESIGN.md) is the design of Vox, verified parallel programming
+with AnTT and OxCaml. [ROADMAP.md](ROADMAP.md) has the next improvements, and
+[VERIFIED_OXCAML.md](VERIFIED_OXCAML.md) the executable plan with its record.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[Vox 0.8.0 · Prove a Sort](https://github.com/querygraph/vox/releases/tag/v0.8.0)**

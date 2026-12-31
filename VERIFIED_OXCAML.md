@@ -6,6 +6,10 @@ verified parallel software.**
 Design and build plan · 2026-12-22 · [Active goal](GOAL.md) ·
 [Research behind the choice of provers](ANTT.md)
 
+The design as it stands today is in [DESIGN.md](DESIGN.md), and the next
+improvements are in [ROADMAP.md](ROADMAP.md). This page keeps the first plan
+and the record of each milestone.
+
 **Vox combines AnTT and OxCaml.** AnTT checks contracts over programs
 extracted from the OxCaml compiler. Lean supplies a comparison and a
 connection to existing proofs. The source is in [vox/](vox/).

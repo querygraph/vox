@@ -2,6 +2,24 @@
 
 ## Resume · 2026-12-26 · Preparing Vox 0.8.0
 
+**State on 2026-12-30, 20:45.**
+- A review of all code and documents is written down. [DESIGN.md](DESIGN.md) has the design as it stands and 31
+  findings, [ROADMAP.md](ROADMAP.md) the next improvements in order, and [WHY-VOX.md](WHY-VOX.md) is rewritten with
+  what the review confirmed. README, AGENTS, GOAL and VERIFIED_OXCAML point to them.
+- The review found a wrong proof, which 0.8.0 has. A library that selects with `[@@@vox.only]` and gives a name
+  first a constant and then a computed value gave its clients the constant. c171d12 fixes the reader, and
+  `vox/command/test/shadowed.t` keeps it. The unit tests, the Guide check and the examples with libraries pass on
+  the Intel Mac. All examples and Linux haven't run on this branch since.
+- `rox-0.3.0` has the same fix as 2764bf1, with the unit tests, the claims tests and the examples with libraries
+  passing on the Intel Mac. The three programs for Rox are being built from it.
+- `release-0.8.1` passed every check at 123307d on the Intel Mac and on Linux. The fix is in its worktree and not
+  committed yet. Next: commit it with the new section of the notes, build the three packages again, repeat every
+  check, then publish. The notes of 0.8.0 need a warning, which waits for the user.
+- Findings that were run and are still open: two ways around an approval, a rule that allows no input, a prepared
+  folder in `_build/vox` that passes for a proof, `vox prove` that says "checked" for an earlier result, and `V501`
+  for `type t = None | Other` and for a function named `unfolding`. Each is in the roadmap.
+- Next check to repeat: `dune build --root . --profile release @vox/command/test/shadowed`.
+
 **State on 2026-12-30, 19:30.**
 - The post about 0.8.0 is on `main`, with its textpack.
 - `release-0.8.1` (aa61735) adds THIRD-PARTY.txt to every package, GMP's sources beside the release, and `dev program`,
