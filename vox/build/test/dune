@@ -1,6 +1,6 @@
-(executables
- (names hashes prove recompile)
- (libraries vox_build vox_kernels vox_system vox_translate unix yojson))
+(executable
+ (name hashes)
+ (libraries vox_system))
 
 (rule
  (alias runtest)

@@ -1,6 +1,6 @@
-(executables
- (names reviews approvals)
- (libraries vox_report vox_system vox_translate str yojson))
+(executable
+ (name approvals)
+ (libraries vox_report yojson))
 
 (rule
  (alias runtest)
