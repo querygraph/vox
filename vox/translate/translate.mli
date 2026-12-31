@@ -22,6 +22,10 @@ type project = {
     but the prover for arithmetic gets them. It can look further into an argument. *)
 val translate : ?moved:string list -> cases:int -> project -> proof
 
+val unlinked : project -> bool
+(** A library that others use, and whose proof none of them links to. If [translate] has no proof for it, the
+    same project with [offered] as [false] may have one. *)
+
 val drafts : cases:int -> project -> (string * Draft.t) list
 (** What the author can prove by hand about each exported function of the module. *)
 

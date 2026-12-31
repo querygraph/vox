@@ -36,7 +36,8 @@ let result (c : Checked.t) : Yojson.Safe.t =
       "statements", `Assoc (List.map (fun (claim, s) -> claim, text s) c.statements);
       "dependencies", `Assoc (List.map (fun (claim, n) -> claim, `Int n) c.dependencies);
       "binaries", texts c.binaries; "library", text c.library; "objects", digests c.objects ]
-     @ if c.moved = [] then [] else [ "moved", texts c.moved ])
+     @ (if c.moved = [] then [] else [ "moved", texts c.moved ])
+     @ if c.alone then [ "alone", `Bool true ] else [])
 
 (* {1 Kernel runs}
 
@@ -94,14 +95,15 @@ let audit ?made folder (project : Project.t) =
   let report = Yojson.Safe.from_string (file "native.json") in
   let result = Yojson.Safe.from_string (file "result.json") in
   let moved = match member "moved" result with `Null -> [] | names -> List.map to_string (to_list names) in
+  let alone = member "alone" result = `Bool true in
   let proof =
     match made with
-    | Some (made : Checked.t) when made.moved = moved && made.sources = sources && made.report = report -> made.proof
-    | _ -> Checked.translate ~moved ~cases project sources report in
+    | Some (made : Checked.t) when made.moved = moved && made.alone = alone && made.sources = sources && made.report = report -> made.proof
+    | _ -> Checked.translate ~alone ~moved ~cases project sources report in
   let names = List.map fst (to_assoc (member "objects" result)) in
   let objects = List.map (fun name -> name, file ("" ^ name)) names in
   let library = to_string (List.assoc "library" tools) in
-  let checked = Checked.audit ~moved project ~sources ~report ~objects proof (file "log", library) in
+  let checked = Checked.audit ~alone ~moved project ~sources ~report ~objects proof (file "log", library) in
   if `List (List.map text checked.binaries) <> List.assoc "binaries" tools then failwith "the proof used other kernels than its inputs say";
   if List.sort compare (contents inputs checked) <> List.sort compare saved then failwith ("edited files in " ^ folder);
   key, checked

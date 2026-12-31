@@ -110,6 +110,11 @@ let idle project =
     List.exists (fun name -> not (List.mem (Links.unit_of name) called)) (Option.value (List.assoc_opt file project.uses) ~default:[]) in
   List.exists without_call (modules project)
 
+(* Does a module have a type of its own, or a list? *)
+let typed (m : Data_link.t) =
+  let list = function Data ("list", _) -> true | _ -> false in
+  data_types m.declarations <> [] || List.exists (Fragment.mentions list) (functions m.declarations)
+
 (* A caller normally sees what a library offers, and no more. That doesn't work when they share a
    type, when either has lists or types of its own next to machine code, without a call, or for several
    libraries of plain data. Then the caller's proof has copies of the types and functions that it uses. *)
@@ -119,14 +124,17 @@ let connection ({ file; report; _ } as project) =
     let client = read project file report in
     let libraries = List.map (fun library -> read project (source library) library) report.libraries in
     let protocol = protocol client libraries in
-    let list = function Data ("list", _) -> true | _ -> false in
-    let typed (m : Data_link.t) = data_types m.declarations <> [] || List.exists (Fragment.mentions list) (functions m.declarations) in
     let typed = List.exists typed (client :: libraries) in
     match protocol, libraries with
     | Machine, _ when typed -> Alone
     | Abstract, _ :: _ :: _ -> Alone
     | _ -> Linked { protocol; client; libraries }
   end
+
+(* No caller links to the proof of a library with a type of its own or a list. Each caller has copies of what
+   it uses, or the library's part in its own run. So if such a library has no proof in the form that a caller
+   could link to, it can have the proof that it has alone. *)
+let unlinked ({ file; report; offered; _ } as project) = offered && typed (read project file report)
 
 (* The declarations of a module that is checked by itself, and what the prover for arithmetic may
    take if nobody depends on it. A proof by hand is about the goals of the prover for data, where
