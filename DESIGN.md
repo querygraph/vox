@@ -329,9 +329,10 @@ is measured on code that we didn't write.
     in VS Code and the install tests are run by hand. The repository has no
     CI.
 25. **No test changes the source by itself.** The 432 edits of examples in
-    the tests are the mistakes their authors thought of. The random programs know only `int` and
-    `int list`, and all of them are inside what Vox reads. The larger runs,
-    their scripts and the saved timings are outside the repository.
+    the tests are the mistakes their authors thought of. The random programs
+    know only `int` and `int list`, and all of them are inside what Vox
+    reads. The larger runs, their scripts and the saved timings are outside
+    the repository.
 26. **Tests pin text where they should check validity.** The solver's tests
     ask for the exact multipliers of the program it replaced, and its search
     for integer points never runs there.

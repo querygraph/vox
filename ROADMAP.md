@@ -30,9 +30,10 @@ Each takes hours. They come first because they are wrong today.
   ([finding 1](DESIGN.md#a-wrong-proof)), which Vox 0.8.0 has. Fixed on
   30 December in `c171d12`, with [a test](vox/command/test/shadowed.t).
 - [ ] `make vox-test` and `make vox-release` run the tests of the reader and
-  of the report. They leave out the comparison with the compiled program and
-  the cases of approved rules that Vox shares with Rox. Give the test
-  programs `prove`, `recompile` and `reviews` a rule that runs them.
+  of the report. Today they leave those out, and with them the comparison
+  with the compiled program and the cases of approved rules that Vox shares
+  with Rox. Give the test programs `prove`, `recompile` and `reviews` a rule
+  that runs them.
 - [ ] A valid file never ends in `V501`. Today `type t = None | Other` does,
   and so does a function with the name `unfolding`, which AnTT reserves. Take
   the reserved words from AnTT's own list, and spell a constructor in one
