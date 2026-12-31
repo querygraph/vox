@@ -224,8 +224,9 @@ is measured on code that we didn't write.
    that finds a folder for its key runs no compiler and no kernel. It reads
    the saved output of the reader and the saved log. With a folder prepared
    by hand, Vox reported a function that divides by zero as "safety by Vox".
-   `vox prove`, which the documents call fresh, prints "kernels checked" for
-   a result that it took from there (run).
+   `vox prove`, which the documents called fresh, printed "kernels checked"
+   for a result that it took from there (run). It now says that it used an
+   earlier result, and the Guide says how to get a fresh check.
 5. **Other kernels give the same report.** Five settings, in the environment
    or in a file of the home folder, replace the released kernels with any
    program. Their digests aren't compared then, and the text of the answer
@@ -234,11 +235,11 @@ is measured on code that we didn't write.
    checks.** [Counts](vox/translate/counts.ml) changes `a + b` into a sum
    that stops at `max_int`, where it judges both to be counts of a list. The
    model then has no overflow there. The reason is that memory is finite. The
-   theorem and the report don't mention it. The written argument doesn't add
-   up: four counts below 2^60 can pass `max_int`, which is 2^62 - 1. It holds
-   with the exact bound, 2^64 bytes over 24 bytes for a cell. It doesn't hold
-   on a machine with 31-bit integers, which [Target](vox/translate/target.ml)
-   accepts.
+   theorem and the report don't mention it. The written argument didn't add
+   up: four counts below 2^60 can pass `max_int`, which is 2^62 - 1. The
+   comment now gives bounds that do, and says what they assume: a program of
+   less than 2^63 bytes. It doesn't hold on a machine with 31-bit integers,
+   which [Target](vox/translate/target.ml) accepts.
 7. **The comparison of two readings can pass without comparing.** It counts a
    function as agreeing when either side needs more than 300 calls, and
    nobody counts the comparisons that were made. It also starts after several
@@ -258,10 +259,10 @@ is measured on code that we didn't write.
     returns one element many times passes the first, and one that drops a
     duplicate passes the second. In [the directory](examples/directory/), a
     search that always answers `None` keeps its rule.
-11. **A valid file can end in a tool error** (run). `type t = None | Other`
-    gives `V501`, because the model spells the constructor in two ways. A
-    function with the name `unfolding` gives `V501` too, because AnTT
-    reserves the word and Vox's list doesn't have it.
+11. **A valid file could end in a tool error** (run, and fixed).
+    `type t = None | Other` gave `V501`, because the model spelled the
+    constructor in two ways. A function with the name `unfolding` gave `V501`
+    too, because AnTT reserves the word and Vox's list didn't have it.
 
 ### The search
 
@@ -343,8 +344,9 @@ is measured on code that we didn't write.
 
 28. **The Guide is in the order of the releases.** Its plain chapters start
     at 56% of the book, existing code and CI at 89%, and what you trust is on
-    the last page. Nine sentences about limits look out of date. The first
-    proof and the first counterexample are described and not shown.
+    the last page. Nine sentences about limits looked out of date, and eight
+    were (run, and corrected). The first proof and the first counterexample
+    are described and not shown.
 29. **A command in the Guide didn't exist** (run, and fixed): `vox diagnose
     --example overflow --run`, also in two README files. The check of the
     Guide looks at listings and links, not at commands.
@@ -353,6 +355,18 @@ is measured on code that we didn't write.
 31. **The design was a plan with its history.** `VERIFIED_OXCAML.md` has 4,069
     lines, and its picture of the architecture is the plan of the first week.
     This page replaces that part.
+
+### Found after the review
+
+32. **A rule that Vox proves for a library can fail in a check of its
+    client** (run). A library has a record, a function that keeps a number
+    between 0 and 100, and a rule that says so with two comparisons.
+    `vox check box.ml` proves the rule. `vox check user.ml --using box.ml`
+    stops with `V302` at the rule in `box.mli`, also for a client that
+    doesn't need the rule. A client that shares a type with its library is
+    checked together with the library's code, and the rule is proved again
+    there. Why that proof fails isn't found yet. With one comparison in the
+    rule, or without the record, both checks pass. Vox 0.8.1 does the same.
 
 ## Ideas
 

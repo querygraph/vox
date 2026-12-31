@@ -1083,8 +1083,10 @@ vox verify --module counter.ml counted
 
 The first command prints the translation without asking for
 a proof. The second compiles, proves and saves the result in a
-new directory. The third checks the saved files against the
-sources offline. A fresh proof needs another output directory.
+new directory. If Vox has checked this file before, it takes that
+result, and its first line says `Reused local evidence`.
+The third checks the saved files against the sources offline. A
+fresh proof needs another output directory.
 
 Look for two names in the output of `vox prove`.
 
@@ -1762,9 +1764,11 @@ trees, length and indices, and that each call has enough stack
 and memory. Each of those three responsibilities can go wrong
 independently.
 
-The file path accepts a growing pure subset of OxCaml. For
-example, it refuses mutation, exceptions, unrecognized calls,
-missing match arms and unrestricted recursion. The compiler,
+The file path accepts a growing subset of OxCaml. For example,
+it refuses a `try`, a mutable array, an unrecognized call and a
+match with a missing arm. Where the code raises an exception,
+Vox proves that no input gets there. A function may call itself
+where Vox can see that the calls end. The compiler,
 the translation and the representation of finite immutable data
 remain trusted. Neither a Lean process nor an AnTT process runs
 in the resulting executable. Run `make vox-programs JOBS=4` at
@@ -2048,12 +2052,14 @@ or proof selects a different directory. A failed check stops the
 shell before the link command. With the supplied [Makefile](examples/circuit/Makefile)
 you can simply run `make run`.
 
-Keep this store local and trusted. For someone else's work, use
-`vox prove` to check a fresh build. When you want to inspect
-your own saved result offline, use `vox verify --module` with
-the same `--using` argument. It checks consistency against the
-local sources and saved evidence without probing the current
-compilers or running a prover.
+Keep this store local and trusted. `vox check` and `vox prove`
+take a result from it too, and their first line then says
+`Reused local evidence`. For someone else's work, delete
+`_build/vox` first. Vox then compiles and checks everything
+again. When you want to inspect your own saved result offline,
+use `vox verify --module` with the same `--using` argument. It
+checks consistency against the local sources and saved evidence
+without probing the current compilers or running a prover.
 
 How much time does the second build save? With the inverting
 adapter, the median first build took 9.44 seconds on our Mac.
@@ -2429,7 +2435,7 @@ type even when AnTT accepts the implication.
 The editor marks a supplied term with the informational code
 `V303`. A fresh `vox check FILE.ml`, `vox build FILE.ml` or
 `vox prove FILE.ml` runs both AnTT kernels on the term.
-The first two can reuse checked evidence. Ordinary files,
+All three can reuse checked evidence. Ordinary files,
 hand proofs and native execution here need no Lean.
 
 ```sh
@@ -2447,9 +2453,10 @@ signature. It supports signed addition, subtraction, negation,
 comparisons, local calls, conditionals and immutable array reads.
 [Check a window](GUIDE.md#how-far-does-a-window-reach) to see
 larger expressions. [Pixel offsets](GUIDE.md#which-channel-did-we-read)
-use multiplication by a signed integer literal. General products,
-mutable arrays and checked arithmetic inside a recursive traversal
-still need translation rules. An unsupported construct
+use multiplication by a signed integer literal. Later chapters
+have products of two values, division, and arithmetic in a
+function that calls itself. Mutable arrays still need
+translation rules. An unsupported construct
 produces `V201`. Do not infer anything about it from another
 function that happens to pass.
 
@@ -7464,9 +7471,9 @@ to stop at the first doubling for a factor of three. The
 result would have fit, but AnTT rejected the proof. Doubling
 alone cannot establish the promised equality.
 
-The compiler receives the original multiplication. One side of the product must
-be an integer literal. A product of two unknown values
-requires more reasoning than this fragment provides.
+The compiler receives the original multiplication. In this chapter one
+side of the product is an integer literal. Vox checks a product of two
+values that vary too, as in [the position of a pixel](GUIDE.md#can-a-record-hold-an-array).
 
 ### See a safe but wrong channel
 
@@ -9122,8 +9129,9 @@ A present zero stays zero. Only the missing settings turn
 into tens. [The installed exercise](examples/defaults/)
 checks both workers with the same inputs and the same
 rule, including the smallest and largest integers.
-Vox currently recognizes these four library calls on
-`int option`. Both kernels check the generated proofs.
+This chapter uses four library calls on `int option`. Vox knows
+[more of them](GUIDE.md#which-functions-can-i-give-to-a-function), on
+other options too. Both kernels check the generated proofs.
 The program you just ran needs neither kernel.
 
 ### Which version should I use?
@@ -10989,7 +10997,7 @@ and `ready_in_time` fails.
 
 A `fun`, a function by its name, one with some of its arguments, and
 one that you define inside another. An inner function
-can't be recursive yet, and has to work on one type. If
+can call itself. It has to work on one type. If
 Vox can't tell which, it asks you to write it, as in
 `(x : int)`.
 
@@ -11103,8 +11111,9 @@ let pixel p ~x ~y = Iarray.get p.pixels (y * p.width + x) [@@vox.requires inside
 
 A function can also return a string that you wrote, up to 256
 bytes long. Its rule goes in `[@@vox.ensures]`, and is about
-the whole string. Vox still can't join two
-strings, or compare two that both vary.
+the whole string. Vox can also
+[join two strings](GUIDE.md#put-two-strings-together), and compare
+two that both vary.
 
 ### Can I leave an argument out?
 
@@ -11237,7 +11246,8 @@ let tile a = if a > 0 then common a 12 <= 12 else true [@@vox.check]
 
 Here the sum of the two gets smaller. The arguments can be
 integers, Booleans, strings, arrays, lists, options, tuples or
-types of your own. Two functions can't call each other yet.
+types of your own.
+[Two functions can call each other](GUIDE.md#can-two-functions-call-each-other).
 
 [The example](examples/directory/) compares the compiled program
 with a scan for 1,034 numbers.
@@ -13541,9 +13551,9 @@ proof for the till. When two files share no type, a
 caller relies on the [rule of a function](#which-callers-relied-on-the-price-i-just-changed)
 instead, and a private edit leaves its proof alone.
 
-A type has to be visible in the interface. Vox refuses
-an abstract one. A file with only types, or without any
-rules, is fine as long as another file uses it.
+The interface can [hide what a type is](GUIDE.md#can-i-hide-what-a-type-is).
+A file with only types, or without any rules, is fine as long as
+another file uses it.
 
 [The example](examples/accounts/) also has two libraries
 that share a type with each other, and constructors with

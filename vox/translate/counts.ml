@@ -4,11 +4,11 @@
    them can't overflow. [List.length] uses this already. Here is the same for the author's own
    functions: [1 + length rest] becomes a sum that stops at [max_int], and no run can tell them apart.
 
-   The same is true for a sum of a few counts, such as [length a + length b]. A cell of a list takes
-   24 bytes, so a list has less than 2^60 of them, and [max_int] is 2^62 - 1.
+   This assumes integers of 63 bits and a program with less than 2^63 bytes of memory. The processors that
+   OxCaml compiles for give a program less than 2^57. With integers of 31 bits it would be false.
 
-   A string takes memory for each of its characters too, and none has more than 2^57 of them. So the
-   length of a string is such a count, and so is a sum of a few lengths.
+   A cell of a list takes 24 bytes, so a list has less than 2^59 of them, and no string has more than 2^57
+   characters. A sum of [several] such counts, as in [length a + length b], is below 2^61, and [max_int] is 2^62 - 1.
 
    The same is true for the steps on one path into any value, as from [Succ (Succ a)] to [a]. Each step
    from a value to one of the same type inside of it reaches another block in memory, of at least 16

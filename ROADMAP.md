@@ -35,21 +35,35 @@ Each takes hours. They come first because they are wrong today.
 - [ ] The test programs `prove`, `recompile` and `reviews` are built and
   never run. Each takes files or folders as arguments. Give them inputs in
   the repository and a rule that runs them.
-- [ ] A valid file never ends in `V501`. Today `type t = None | Other` does,
-  and so does a function with the name `unfolding`, which AnTT reserves. Take
-  the reserved words from AnTT's own list, and spell a constructor in one
-  place.
-- [ ] `vox prove` says when it used an earlier result. Today it prints
-  "kernels checked" for a result that it took from the folder.
+- [x] A valid file doesn't end in `V501` because of its names.
+  `type t = None | Other` did, and so did a function with the name
+  `unfolding`, which AnTT reserves. A constructor of the program that an
+  option, a list or a Boolean has too now gets the name of its type in front.
+  `dev words` compares the names that Vox refuses with AnTT's own list,
+  before every build of the checker's image.
+  [The test](vox/command/test/reserved.t) has each case.
+- [x] `vox prove` says when it used an earlier result, in its first line and
+  as `"reused"` in its JSON. `vox check` says it for a library without claims
+  too. The Guide no longer calls `vox prove` fresh. It says how to get a
+  fresh check today, which is to delete `_build/vox`.
+  [The test](vox/command/test/store.t/run.t) shows each case. Making
+  `vox prove` fresh by itself is a part of item 5.
 - [x] `vox diagnose --example` is gone from the program, and now from both
   README files and the Guide too. The Guide's section about the formula for
   chunks has [an example with a test](examples/chunks/) in its place. The
   record of the milestones still shows the option as it was.
-- [ ] Vox refuses a machine with 31-bit integers until the argument about
-  counts holds there, and the comment in
-  [counts.ml](vox/translate/counts.ml) gives the bound that is true.
-- [ ] The Guide's sentences about limits agree with the program. A reader
-  found nine that look out of date.
+- [ ] A count is taken to stay below `max_int` only on a machine with 63-bit
+  integers, where the argument holds. With 31-bit integers four counts can
+  pass `max_int`, and 577 recorded tests of the translation use that
+  machine, so Vox can't simply refuse it. The comment in
+  [counts.ml](vox/translate/counts.ml) now gives bounds that are true, with
+  what they assume: a program has less than 2^63 bytes of memory.
+- [x] The Guide's sentences about limits agree with the program. A reader
+  found nine that looked out of date. Each was tried: eight were, and are
+  corrected. Vox reads a `raise`, a function inside another that calls
+  itself, two functions that call each other, a product of two values, an
+  abstract type and two strings to join. The ninth is still true: two equal
+  numbers from `List.length` aren't enough for `List.combine`.
 - [ ] `vox approveRule` in the editor shows the rule and asks before it
   records an approval. This is a change in grotto, with Rox.
 
@@ -162,6 +176,9 @@ numbers turn into "no proof" without a word
   attempt today.
 - [ ] The search remembers what failed. A retry doesn't prove the same goals
   again.
+- [ ] A rule is proved in the same way wherever it is checked. Today a rule
+  that Vox proves for a library alone can fail in the check of a client that
+  shares a type with it ([finding 32](DESIGN.md#found-after-the-review)).
 - [ ] The path through the translation is one list of steps, and each retry
   is an entry in it, in place of four layers that catch error codes.
 - [ ] A proof that wasn't found says what is missing: the place, the fact
