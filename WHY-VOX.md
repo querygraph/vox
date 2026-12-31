@@ -179,7 +179,7 @@ You keep a file with the digest of each rule that a person approved, and CI
 compares:
 
 ```sh
-vox check . --approved vox-approvals.json
+vox check . --approved vox-approvals.json --strict
 ```
 
 [In the Guide's example](GUIDE.md#make-the-wrong-price-provable) somebody
@@ -187,20 +187,27 @@ changes a fare from 250 to 0 and loosens the rule to "at most 250". The proof
 passes. The approval doesn't: Vox stops with `V306`. It does the same when the
 rule or its function is gone.
 
-Two ways around it are open today. We tried both, and both work:
+Without `--strict`, two ways around it are open. We tried both, and both
+work. The option comes with the release after Vox 0.8.1:
 
 - **A new rule needs no approval.** Vox compares the rules that the file
-  names. It doesn't say that a function got a rule that nobody approved, so a
-  new function with a weak rule passes.
+  names. A function that gets a rule that nobody approved passes, so a new
+  function with a weak rule does.
 - **Code can leave the check.** Move the function to a new file, leave the old
   file where it was and take it off the project's list. Vox then counts the
   approved rule as "not checked" and reports success.
 
-Until [both are closed](ROADMAP.md#1-hold-every-rule-to-an-approval), look for
-the line `Approved rules of files outside this check` in the output, and
-review every change to `vox.project.json`. Protect the approvals file and the
-CI settings as you protect the right to merge, so that a change to them needs
-a person. Vox never writes that file.
+With `--strict` both stop with `V306`: every rule that the check finds has to
+be in the file, and the project has to check every file that it names. The
+message for a new rule gives the line to add, once a person has read the
+rule. Both are [tests](examples/fares/test.t) now. Without the option the
+report still says what it didn't compare, in the lines `Rules that
+vox-approvals.json doesn't have` and `Approved rules of files outside this
+check`.
+
+One part stays yours. Protect the approvals file and the CI settings as you
+protect the right to merge, so that a change to them needs a person. Vox never
+writes that file.
 
 ## Do I have to use VS Code?
 
@@ -209,8 +216,9 @@ counterexample and for approving a rule. Everyday checks run on the command
 line and in CI, where agents work too.
 
 The exception is the approvals file. Today the extension keeps your approvals
-and writes the file when you export them. Without it you copy each digest from
-`vox check FILE --review UNIT.NAME` into the file by hand.
+and writes the file when you export them. Without it you add each line by
+hand. `vox check --approved FILE --strict` prints the line for a rule that the
+file doesn't have, and the new digest for a rule that changed.
 
 We think the decisions above belong in the pull request: the rule as text, an
 example, and for a change the input where the old and new rule differ. **That

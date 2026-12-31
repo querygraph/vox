@@ -126,7 +126,8 @@ is `V302`, and says nothing about the program.
 rule covers the typed definitions behind it: the predicates, the functions
 they call, the types and the shape of the signature. Names of variables and
 places in the file don't count. `vox check --approved FILE` compares, and Vox
-never writes the file.
+never writes the file. With `--strict`, a rule that the file doesn't have is
+an error too.
 
 **11. Parallel code goes through one library.** Workers are pure functions.
 [Aurox](aurox/) promises the result of a single thread under every schedule,
@@ -216,7 +217,9 @@ is measured on code that we didn't write.
    only walks the rules that the file names. And an approved file that the
    project no longer lists counts as "not checked", which passes. So the
    wrong fare of the Guide gets through when its function moves to another
-   file. The editor's command that approves a rule asks nothing.
+   file. Since 30 December the report names both, and with `--strict` each
+   is an error ([tests](examples/fares/test.t)). The editor's command that
+   approves a rule asks nothing.
 3. **A rule that allows no input is proved, and nothing says so** (run).
    `[@@vox.requires impossible]` makes `n + 1` "ensure" that the result is 42.
    A rule that follows the code, or that accepts everything, passes too.

@@ -75,31 +75,36 @@ Each takes hours. They come first because they are wrong today.
 ## 1. Hold every rule to an approval
 
 **Why.** `vox check --approved FILE` is what lets a team stop reading code.
-Today a new rule needs no approval, and an approved file that leaves the
-project counts as fine. Both were tried, and both pass
+In Vox 0.8.1 a new rule needs no approval, and an approved file that leaves
+the project counts as fine. Both were tried, and both pass
 ([finding 2](DESIGN.md#where-a-user-can-be-misled)).
 
 **What.**
 
-- [ ] A strict mode. With `--approved FILE --strict`, every rule of a function
+- [x] A strict mode. With `--approved FILE --strict`, every rule of a function
   that the interface offers must be in the file. A rule that isn't is an
   error with the line to add. In a check of a project, a rule of a file
-  outside the project is an error as well.
+  outside the project is an error as well. Without the option, the report
+  names what it didn't compare
+  ([tests](vox/command/test/check.t/run.t)).
 - [ ] The file shows what was approved. A new format, `approved-rules-2`,
   keeps the text of each rule beside its digest: the function's signature and
   the definitions that the rule uses. Vox checks that text and digest agree.
   Then `git diff` shows a change of a rule in OxCaml, and an approval is a
   reviewed change to one file. Rox reads the same format, so its cases in
   grotto change with ours.
-- [ ] `vox review FILE NAME --entry` prints the entry, so that nobody needs
-  the editor to propose one. Vox still never writes the file.
-- [ ] The Guide's chapter on approvals shows the setup that makes this hold:
+- [x] Nobody needs the editor to propose an entry. The message for a rule
+  that the file doesn't have gives the line to add, and the one for a rule
+  that changed gives its new digest. Vox still never writes the file.
+- [x] The Guide's chapter on approvals shows the setup that makes this hold:
   the file and the CI settings have owners, and the check runs in strict
   mode.
+- [ ] Rox has the same option, and COMMON.md in grotto says what it means
+  for both.
 
 **Done when** the two bypasses are tests in
-[examples/fares](examples/fares/test.t) that end in `V306`, and Rox passes the
-shared cases with the new format.
+[examples/fares](examples/fares/test.t) that end in `V306`, which they are
+now, and Rox passes the shared cases with the new format.
 
 ## 2. Say when a rule says too little
 
