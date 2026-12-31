@@ -53,7 +53,9 @@ extract tool/vox-antt-linux-amd64.tar.gz "$stage/vox-antt-linux-amd64.tar.gz"
 for name in volume.ml privacy.ml; do
   extract "example/$name" "$stage/$name"
 done
-extract LICENSE.txt "$stage/LICENSE.txt"
+for name in LICENSE.txt NOTICE.txt THIRD-PARTY.txt; do
+  extract "$name" "$stage/$name"
+done
 test "$("$stage/bin/vox" --version)" = "vox $version" || die "Unexpected Vox command version."
 release="$version-$host-$expected"
 dest="$base/versions/$release"

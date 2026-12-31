@@ -77,6 +77,15 @@ the Debian notices and common licenses in `/usr/share`, Rust and
 AnTT notices in `/usr/share/doc/vox-antt` and the original AnTT
 library and third-party notices in `/antt/library.tar`.
 
+The program `vox` has libraries of its own inside. Their licenses are in
+[THIRD-PARTY.txt](../../THIRD-PARTY.txt), which goes into every VSIX. GMP is one
+of them, so `vox-gmp-sources.tar` must also be beside every release. Look at both when
+a library or the compiler changes. `dev site` refuses a release without them.
+
+`dev program` makes the copy of `vox` that goes to others. It takes out the folders
+of the computer that built it, and refuses if one is left. For a build between two
+releases, set `VOX_COMMIT`, and `vox --version` names it.
+
 ## Verify before shipping
 
 Run `make vox-release JOBS=8` on each computer, then `make vox-vscode-test`

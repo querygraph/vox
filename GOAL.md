@@ -8,6 +8,9 @@ with AnTT and OxCaml. [ROADMAP.md](ROADMAP.md) has the next improvements, and
 [VERIFIED_OXCAML.md](VERIFIED_OXCAML.md) the executable plan with its record.
 Aurox names its ecosystem and its aurochs avatar.
 
+**[Vox 0.8.1](https://github.com/querygraph/vox/releases/tag/v0.8.1)**
+adds the license notices of the included libraries.
+
 **[Vox 0.8.0 · Prove a Sort](https://github.com/querygraph/vox/releases/tag/v0.8.0)**
 proves functions that call themselves on lists, trees and integers,
 sorting included, and checks a whole project.

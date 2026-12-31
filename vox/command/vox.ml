@@ -351,7 +351,9 @@ let lsp =
 
 exception Interrupted of int
 
-let commands = Cmd.group (Cmd.info "vox" ~version:("vox " ^ Release.version) ~doc:"Verify parallel OxCaml programs.") [ check; build; prove; verify; diagnose; model; functions; verdicts; claims; explain; doctor; editor; lsp ]
+let version = "vox " ^ Release.version ^ if Release.commit = "" then "" else " (" ^ Release.commit ^ ")"
+
+let commands = Cmd.group (Cmd.info "vox" ~version ~doc:"Verify parallel OxCaml programs.") [ check; build; prove; verify; diagnose; model; functions; verdicts; claims; explain; doctor; editor; lsp ]
 
 let () =
   (* Unwind, so that private folders go away and no compiler or prover stays behind. *)

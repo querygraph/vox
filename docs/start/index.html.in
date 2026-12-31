@@ -166,7 +166,7 @@ vox check privacy.ml --only search</code></pre></div>
       <ul>
         <li><a href="SHA256SUMS">Page checksums</a> and <a href="https://github.com/querygraph/vox/releases/download/v@VERSION@/SHA256SUMS">GitHub release checksums</a></li>
         <li><a href="@VERSION@/mac-oxcaml.sh" download>Mac compiler setup</a> and <a href="@VERSION@/install-cli.sh" download>CLI installer</a></li>
-        <li><a href="https://github.com/querygraph/vox/releases/download/v@VERSION@/vox-antt-debian-sources.tar">Corresponding Debian sources</a> and <a href="https://github.com/querygraph/vox/tree/v@VERSION@/tools/portable">build instructions</a></li>
+        <li>Sources of included libraries: <a href="https://github.com/querygraph/vox/releases/download/v@VERSION@/vox-antt-debian-sources.tar">Debian</a> and <a href="https://github.com/querygraph/vox/releases/download/v@VERSION@/vox-gmp-sources.tar">GMP</a>. <a href="https://github.com/querygraph/vox/blob/v@VERSION@/THIRD-PARTY.txt">Their licenses</a> and <a href="https://github.com/querygraph/vox/tree/v@VERSION@/tools/portable">build instructions</a></li>
         <li><a href="https://github.com/querygraph/vox/releases/tag/v@VERSION@">All release files</a> and <a href="https://github.com/querygraph/vox/tree/v@VERSION@">source code</a></li>
       </ul>
     </section>

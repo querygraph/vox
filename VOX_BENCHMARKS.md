@@ -6,6 +6,16 @@ that made them, and the Python driver that they needed, are at the tag of
 Check out that tag to repeat one. The programs and all raw
 samples are also [here](benchmarks/).
 
+## Replaying the 0.8.1 downloads
+
+0.8.1 adds license notices and the sources of GMP. Nothing that reads or proves a
+program changed since 0.8.0, whose runs are below.
+
+The unit tests, the suite and all examples passed again on an Intel Mac and in an
+x86-64 Linux guest. The installer test passed on both and on Apple silicon, and
+the extension passed its test in VS Code on the Intel Mac. The proofs were not
+repeated on Apple silicon.
+
 ## Replaying the 0.8.0 downloads
 
 There is one VSIX for each kind of computer now, and each was built
