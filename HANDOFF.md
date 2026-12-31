@@ -48,7 +48,7 @@ session is left, and nothing waits in a worktree except what this list names.
   4. Roadmap item 2: a witness for `requires`. `vox/translate/trial.ml` already runs small inputs.
   5. The two findings that were run and are still open: a rule that allows no input, and a prepared folder in
      `_build/vox` that passes for a proof.
-- The worktree dev-v8/strict and its branch `strict-approvals` are the same commit as f6f92f2 and can go.
+- The worktree dev-v8/strict and its branch `strict-approvals` are removed. `joined-strings` has their commits.
 - After `. oracle/env.sh` the shell variable `S` is a scratch folder. Don't use that name for anything else.
 - Next check to repeat: `zsh session-notes/scratch/until-done.sh free.sh zsh session-notes/scratch/native-full.sh`
   on the Mac, and `linux.sh bash /home/vox/vox-linux/natb.sh joined-strings` with a new bundle `nat.bundle` in the
