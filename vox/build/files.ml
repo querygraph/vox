@@ -25,7 +25,7 @@ let write folder (name, bytes) =
   Compiler.write_file path bytes
 
 (* Write a folder next to its place and move it there whole. Another process may have done the
-   same first, and then its result stays. *)
+   same first, and then its result stays. So does a file of that name. *)
 let publish_folder folder files =
   let parent = Filename.dirname folder in
   make_folder parent;
@@ -35,7 +35,7 @@ let publish_folder folder files =
   let discard () = ignore (Process.run [ "rm"; "-r"; stage ]) in
   match Unix.rename stage folder with
   | () -> true
-  | exception Unix.Unix_error ((EEXIST | ENOTEMPTY), _, _) -> discard (); false
+  | exception Unix.Unix_error ((EEXIST | ENOTEMPTY | ENOTDIR), _, _) -> discard (); false
   | exception error -> discard (); raise error
 
 let publish path bytes =

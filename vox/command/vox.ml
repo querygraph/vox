@@ -175,7 +175,10 @@ let prove =
     let entry, _ = Builds.split entries in
     let directory = match out with Some folder -> Builds.keep entries folder | None -> entry.directory in
     Result.make { entry with directory } in
-  finish ~command:"prove" ~as_json ~hint:(next_step path ~using) ~to_json:Result.evidence ~to_text:(fun r -> print (Text.statements r))
+  let to_json (r : Result.t) = match Result.evidence r with
+    | `Assoc fields -> `Assoc (("reused", `Bool (not r.entry.fresh)) :: fields)
+    | other -> other in
+  finish ~command:"prove" ~as_json ~hint:(next_step path ~using) ~to_json ~to_text:(fun r -> print (Text.statements r))
     (Outcome.run ~jobs run)
 
 let verify =

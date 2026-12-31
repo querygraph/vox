@@ -155,7 +155,9 @@ let result (r : Result.t) =
   let extra = if scheduler > 0 then line " and %d scheduler claims" scheduler else "" in
   let head =
     if count = 0 && scheduler = 0 then
-      line "%s has no claims of its own. Both AnTT kernels checked its definitions." (Entry.name r.entry)
+      line "%s has no claims of its own. %s" (Entry.name r.entry)
+        (if r.entry.fresh then "Both AnTT kernels checked its definitions."
+         else "Reused local evidence that both AnTT kernels checked its definitions.")
     else if r.entry.fresh then line "Both AnTT kernels checked %d %s%s without axioms." count (plural count) extra
     else line "Reused local evidence for %d %s%s checked by both AnTT kernels without axioms." count (plural count) extra in
   let shared = if r.entry.replay = None then [] else [ "The generated proof is unchanged, so this build shares an earlier kernel run." ] in
@@ -195,7 +197,10 @@ let statements (r : Result.t) =
     if contents.scheduler = [] then []
     else [ "Scheduler statements match the reviewed contract. See result.json for all types.";
            "Link before the client " ^ String.concat " " (Runtime.linked report) ] in
-  (line "AnTT kernels new and proved checked %d %s without axioms." count (plural count) :: wraps r)
+  let head =
+    if r.entry.fresh then line "AnTT kernels new and proved checked %d %s without axioms." count (plural count)
+    else line "Reused local evidence for %d %s checked by AnTT kernels new and proved without axioms." count (plural count) in
+  (head :: wraps r)
   @ dependencies r @ loops ~detail:true r @ scheduler @ List.concat_map own proof.targets @ [ "Proof directory " ^ r.entry.directory ]
 
 let summary results =
