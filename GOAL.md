@@ -10,7 +10,7 @@ Aurox names its ecosystem and its aurochs avatar.
 
 ## Active · From an OxCaml test to a proof
 
-**1 January 2027 · [V70, Follow one assertion](VERIFIED_OXCAML.md#v70--follow-one-assertion).**
+**Paused 1 January 2027 · [V70, Follow one assertion](VERIFIED_OXCAML.md#v70--follow-one-assertion).**
 Start with an existing test. Let Vox propose a property and prove what
 it can. Let a person finish one missing step. In the Den, follow each
 assertion to the exact proof, its assumptions and the revisions where

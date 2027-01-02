@@ -1,5 +1,28 @@
 # Vox development handoff
 
+## Resume · 2027-01-01 21:15 PST · Paused at V70
+
+Paused at the user's request. No Vox job is running or scheduled by this
+session. The design and plan are in `2a5abca`, the first checkpoint in
+`840b61a`. Only the Vox documents on `main` are part of this push. The
+release stays at 0.8.1. The last full test baseline is `f6f92f2`.
+
+- **Verified so far.** Six paired offline lookups agreed. The comparison
+  caught an omitted assertion, a swapped answer and the wrong store.
+  The private fixture in `~/work/vox/lineage/clamp` is unchanged. Keep
+  the original stores, replies and pending file intact for Rox's editor
+  tests. Rox reported a follow-up view showing both checks as unknown
+  per assertion. Its tests were pending at the last report.
+- **Still unverified.** No live Vox proof or replay was run for the
+  fixture. All six answers remain unknown. There is no native evidence
+  attached to the history and no public Den change.
+- **When work resumes.** Coordinate a free verification slot with Rat.
+  Use the checkout build and run the five named questions and replay
+  from the private README into new directories. Check the witness for
+  the false equality implication, then run the
+  [arithmetic exercise](VERIFIED_OXCAML.md#replay-the-starting-point).
+  The earlier checkpoint below has the pins and evidence paths.
+
 ## Resume · 2027-01-01 · Follow an assertion from a test to a proof
 
 **Checkpoint `2a5abca` on main.** The active goal is
