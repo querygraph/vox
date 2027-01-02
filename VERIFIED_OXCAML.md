@@ -3,7 +3,7 @@
 **Make OxCaml the fastest and most beautiful language in which to write
 verified parallel software.**
 
-Design and build plan · 2026-12-22 · [Active goal](GOAL.md) ·
+Design and build plan · 2027-01-01 · [Active goal](GOAL.md) ·
 [Research behind the choice of provers](ANTT.md)
 
 The design as it stands today is in [DESIGN.md](DESIGN.md), and the next
@@ -100,6 +100,10 @@ remove a real assumption from the previous one.
 | [V67 · Follow a promise through the project](#v67--follow-a-promise-through-the-project) | Which callers relied on the rule I just changed? |
 | [V68 · More everyday OxCaml](#v68--more-everyday-oxcaml) | Can I keep the accumulator and the equality I wrote? |
 | [V69 · Review in the editor](#v69--review-in-the-editor) | Can I read and accept a changed rule where I edit it? |
+| [V70 · Follow one assertion](#v70--follow-one-assertion) | Which part of my test does this proof justify? |
+| [V71 · Derive a missing fact](#v71--derive-a-missing-fact) | Can Vox propose the rule and find help without changing what I asked? |
+| [V72 · Finish one case](#v72--finish-one-case) | Can I supply the missing step and leave the other branches to Vox? |
+| [V73 · Keep the history](#v73--keep-the-history) | Can I see when a case lost its proof and why it came back? |
 
 [Vox 0.7.0](https://github.com/querygraph/vox/releases/tag/v0.7.0)
 includes contract checks through V65. Choose one function in
@@ -353,10 +357,12 @@ model is outside this plan.
 
 ## Start here today
 
-From the repository root, put the command on your path and check
-its version.
+From the repository root, build the [checkout command](vox/README.md),
+put it on your path and check its version.
 
 ```sh
+eval "$(opam env --switch=5.4.0+ox --set-switch)"
+dune build --root . --profile release @vox/install vox.install
 export PATH="$PWD/_build/install/default/bin:$PATH"
 vox --version
 ```
@@ -4055,6 +4061,169 @@ Bring the V66 review into VS Code.
   depend on the rule before the reviewer accepts it.
 - [ ] **Try it as a new user.** Repeat the exercise from an
   installed extension on Intel and Apple Silicon.
+
+## V70 · Follow one assertion
+
+**Active, 1 January 2027.** Start with [three assertions](DESIGN.md#from-a-test-to-a-proof).
+The first product is a local comparison that anyone can repeat. Keep the
+two checks about a test separate from the proof of the function.
+
+### Replay the starting point
+
+Use the [checkout setup](#start-here-today) and configured kernels.
+These existing tests include the original programs, changes that must
+fail and the repairs. They exercise today's checker without a Den.
+
+```sh
+make vox-arithmetic vox-fares vox-seats vox-filter JOBS=4
+vox check examples/arithmetic/window.ml
+vox check examples/arithmetic/share.ml
+vox model examples/arithmetic/share.ml --goal indivisible
+```
+
+Read [the three lines](examples/arithmetic/tests/native.ml#L22-L24)
+beside the output. Expect a companion proof for `indivisible`, an
+automatic property for `byte`, and only safety for `clamp`. Try extracting
+the third assertion by hand in a temporary copy. This is the first
+experiment the proposed automatic extraction must reproduce.
+
+```sh
+(
+  set -e
+  work=$(mktemp -d)
+  cp examples/arithmetic/window.ml "$work/window.ml"
+  cd "$work"
+  cat >> window.ml <<'EOF'
+
+let exact x = clamp x = min 255 (max 0 x) [@@vox.check]
+EOF
+  vox check window.ml --only exact
+  sed 's/^let clamp x = .*/let clamp (x : int) = 0/' window.ml > zero.ml
+  vox check zero.ml --only byte
+  vox diagnose zero.ml --run
+)
+```
+
+The last command should exit with 1. The acceptance test must show a proof
+of the new property on the original, a surviving range proof on the
+changed file and a native counterexample to equality there. A proof of
+`exact` uses the implementation. To decide
+whether *range alone* suffices, use an arbitrary result in its place.
+
+### Bind the answers
+
+- [x] **Capture privately with Rox and Rat.** A synthetic test has two
+  assertions about one call, `clamp 12 10`. Bind both to the same upper
+  bound. Capture a negative input in a separate snapshot. Compare the
+  three forward lookups, the two reverse lookups and a miss. Count
+  matches by identity even when the readers return different orders.
+- [ ] **Check five named claims with Vox.** Use
+  [the existing request and replay protocol](vox/command/test/claims.t).
+  Check the contract, `valid 12 10`, `not (valid (-1) 10)`, and the two
+  implications below as separate properties. Share admission only for
+  identical inputs under the same requirement. For the excluded input
+  stop after proving the negation. Save raw answers and replay into a
+  second new folder. Require identical files and the expected verdict
+  for each selector, including the deliberately false implication.
+
+  ```ocaml
+  let bound result = not (bounded 12 10 result) || result <= 10 [@@vox.check]
+  let exact result = not (bounded 12 10 result) || result = 10 [@@vox.check]
+  ```
+
+- [ ] **Check the correspondence.** Starting with a separately reviewed
+  inventory of assertions, reconstruct the typed call, argument order,
+  path guard, predicate and assertion independently of the proposed
+  helper. Compare the expected goals with the selected statements.
+  Refuse a helper about the wrong assertion even if both kernels accept
+  it. Keep the mapping review, rule approval and native test result
+  independent. Use the [binding rules](ARCHITECTURE.md#proof-lineage).
+- [ ] **Break it.** Return zero everywhere. The bound still holds and
+  the equality test fails. Strengthen the rule to `result = min x maximum`
+  on the original program. Both positive assertions should follow and
+  the negative one should remain excluded. Remove the equality row, swap
+  selectors, change an argument, duplicate a link, supply evidence from
+  the other snapshot and change an imported predicate. Each must prevent
+  credit for the affected case and name the reason.
+- [ ] **Test in Vox.** Put the comparison in the command tests using
+  the arithmetic example above. Add the guarded [`Rate.undo` test](examples/contracts/tests/native.ml)
+  and the two [fare assertions](examples/fares/tests/native.ml). Report
+  every assertion in scope, including unsupported ones. Run as part of
+  `make vox-test` without the private readers. Exchange the same inputs
+  and expected outcomes with Rat and Rox for their integration tests.
+
+**Record, 1 January.** The private readers agreed on six queries. The
+positive reverse lookup found two distinct assertions, the negative one
+found one and the miss returned none. The file comparison rejected a
+swapped reply, a wrong snapshot digest and even two matching replies
+that both omitted the equality. Rat checked the three proposed bindings
+against the inventory. The snapshots have zero observations.
+All three admission and all three implication answers in the draft are
+unknown. The table in the design is the expected reasoning. No proof,
+approval or public release follows from these lookups.
+
+## V71 · Derive a missing fact
+
+Use V70 to detect a weakened result. Count failed attempts against
+[one budget](ROADMAP.md#4-one-search-with-one-budget).
+
+- [ ] **Propose a property.** Recover the equality in the arithmetic test
+  and the expected fare from typed bindings, without copying the function
+  under test into its own specification. Show a distinguishing input and
+  the candidate as an editable diff. Preserve the guard around `Rate.undo`.
+  A literal example alone can suggest several rules. Never approve one.
+- [ ] **Find a helper.** Mask `still_below` in [seats](examples/seats/test.t)
+  and the check on `in_turn` in [filter](examples/filter/test.t). Today's
+  tests record V302. Save the first open goal and derive guarded candidates
+  from its calls. Reuse [the interpreter and samples](vox/translate/guesses.ml).
+  Discard a candidate only on a real disproof or a reported search limit.
+  Cache attempts by goal, premises, relevant definitions and remaining work.
+- [ ] **Check the original.** Recover both proofs with the helpers hidden.
+  Keep the wrong-side insertion and missing `Flip` counterexamples. Verify
+  that rejecting a false candidate never blames the program. Force V402
+  on a small budget. Compare the original statements and dependencies.
+- [ ] **Measure the gain.** Freeze the input list, original outcomes and
+  budgets before tuning. Include the [opam sample](ROADMAP.md#3-measure-on-code-we-didnt-write)
+  as a separate holdout. Compare automatic proofs, remaining open cases,
+  work, wall time, allocations and peak memory at one and eight jobs.
+  Interleave builds and report minima, medians and paired ratios. Require
+  the same chosen evidence across job counts and no lost proofs at matched
+  work. Keep trials and counterexamples out of proof counts.
+
+## V72 · Finish one case
+
+- [ ] **Let a person try the same helper.** With inference off, select
+  the `Not` case of `correct`. Show the stack, induction hypothesis,
+  failed rewrite and wanted equation. Try `in_turn` without saving.
+  A wrong equation gets its own counterexample. Saving the right one
+  closes the original goal and leaves its public rule digest unchanged.
+- [ ] **Ask for just the remaining term.** Split the interval in
+  [`indivisible`](examples/arithmetic/share.antt) at zero. Leave one
+  branch for the author in a draft and prove the other. Match the
+  checked whole goal of the existing proof. Count authored lines and
+  branches before and after. Preserve a neighboring law, reject a hole,
+  added premise, stale case or dependency cycle. Require an independent
+  [audit of the full statement](ROADMAP.md#5-trust-less) before reuse.
+- [ ] **Explain the proof.** Terminal and editor show which facts the
+  final term uses, who supplied each step where known, and which
+  assumptions remain. A change to a proof body requires replay. A change
+  to the promise also reopens review. Neither path writes an approval.
+
+## V73 · Keep the history
+
+- [ ] **Rehearse privately with Rat and Rox.** Follow a fare assertion
+  to the client and library, and back. Show who owes each premise.
+  Change the fare and rule together. A new proof can pass while V306
+  rejects the change. Display the lost assertion alongside the new proof.
+- [ ] **Compare revisions.** In a private Den, import the same observation
+  twice, change the compiler, interrupt replay, recover, withdraw and
+  replay again. Keep the gap and distinguish first observed, kept, lost,
+  restored and unknown. One gain must never hide a loss. An incomplete
+  inventory has no coverage percentage.
+- [ ] **Compare readers.** Require the same direct links, reasons and
+  unresolved cases in Rat, the Rox editor and the Den. A private peer
+  must contribute no public name, count or inferred connection. Publication
+  is a separate decision.
 
 ## Trust less
 

@@ -8,6 +8,33 @@ with AnTT and OxCaml. [ROADMAP.md](ROADMAP.md) has the next improvements, and
 [VERIFIED_OXCAML.md](VERIFIED_OXCAML.md) the executable plan with its record.
 Aurox names its ecosystem and its aurochs avatar.
 
+## Active · From an OxCaml test to a proof
+
+**1 January 2027 · [V70, Follow one assertion](VERIFIED_OXCAML.md#v70--follow-one-assertion).**
+Start with an existing test. Let Vox propose a property and prove what
+it can. Let a person finish one missing step. In the Den, follow each
+assertion to the exact proof, its assumptions and the revisions where
+it held or stopped applying. Keep the native test.
+
+**Today.** On main, Vox can replay named claims and enforce
+`--approved FILE --strict`. The latter is newer than the 0.8.1 release.
+Rat and Rox agree on six private lookups linking three example assertions
+to a bound. The links have no proof results. Public Den history and
+automatic attachment of Vox evidence remain open.
+
+**Next check.** Run the [V70 experiment](VERIFIED_OXCAML.md#replay-the-starting-point).
+A clamp returning zero keeps its range proof while failing the equality
+test. Require evidence for the implementation, the input condition and
+the implication from the rule to each assertion. Keep an excluded input
+visible. A swapped result or a missing assertion must fail the comparison.
+
+Then [derive a helper, finish a case and track rechecks](ROADMAP.md#next-follow-one-assertion).
+Measure unchanged goals closed automatically, remaining steps written by
+hand and assertions that lost support. [V68](VERIFIED_OXCAML.md#v68--more-everyday-oxcaml)
+and [V69](VERIFIED_OXCAML.md#v69--review-in-the-editor) retain their open work.
+
+## Releases and earlier milestones
+
 **[Vox 0.8.1 · Licenses and a Fix](https://github.com/querygraph/vox/releases/tag/v0.8.1)**
 adds the license notices of the included libraries, and closes one case
 in which 0.8.0 gave a wrong proof.
@@ -75,7 +102,7 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V67, Follow a promise through the project](VERIFIED_OXCAML.md#v67--follow-a-promise-through-the-project) · active.**
+**[V67, Follow a promise through the project](VERIFIED_OXCAML.md#v67--follow-a-promise-through-the-project) · complete on main.**
 Prove each module once and let its callers rely on its
 contract. Follow [a price rule through four
 modules](examples/checkout/) with `make vox-checkout JOBS=4`.

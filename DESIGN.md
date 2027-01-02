@@ -1,19 +1,19 @@
 # Vox · Design
 
-30 December 2026 · [Why Vox?](WHY-VOX.md) · [Roadmap](ROADMAP.md) ·
+1 January 2027 · [Why Vox?](WHY-VOX.md) · [Roadmap](ROADMAP.md) ·
 [How each feature works](ARCHITECTURE.md#vox) ·
 [Plan and record of the milestones](VERIFIED_OXCAML.md)
 
-This page has the design of Vox as it stands: what each part does, why it is
-built that way, and what you have to trust. Its second half is a review of all
-the code and documents at commit `b45fa59`: what holds up, what doesn't, and
-the ideas that came out of it. [The roadmap](ROADMAP.md) puts the remedies in
-order.
+This page describes Vox as it stands and [what we propose for proofs and
+their history](#from-a-test-to-a-proof). The [original review](#what-the-review-found)
+covers the code and documents at `b45fa59`, with later repairs recorded
+beside the findings. [The roadmap](ROADMAP.md) puts the work in order.
 
 ## The design on one page
 
-Vox proves that an OxCaml function keeps its rules for every input, or shows
-an input that breaks one. A rule is a Boolean function in OxCaml.
+Vox tries to prove that an OxCaml function keeps its rules on every
+admitted input. It can also find an input that breaks a rule or leave
+the question open. A rule is a Boolean function in OxCaml.
 
 ```text
  .ml, .mli and rules ──► the OxCaml compiler ──► the program that you ship
@@ -99,9 +99,10 @@ checker to print each statement and compares it with what it expects. For
 claims about integers and arrays, [Statement](vox/translate/statement.ml)
 spells the whole statement a second time from the checked program, and the
 two have to be equal. The premises have to be the expected ones, in order.
-Every run uses both kernels with no axioms, holes, native extensions or old
-cache, and in the same run the kernels have to refuse a type error, a hole and
-an axiom.
+Each fresh kernel run uses both kernels without axioms, holes, native
+extensions or an old kernel cache. They have to refuse a type error, a hole
+and an axiom in the same run. Vox can also reuse a saved result without
+running the kernels again (finding 4).
 
 **8. Read twice and compare.** Where a step must be right, a second reading
 that shares little with the first has to agree with it:
@@ -152,6 +153,192 @@ time limits.
 | Pure, total callbacks | For functions that are passed to parallel work | The report lists the assumption |
 | The folder with earlier results | Results are used again without a kernel run | Their own digests. Anyone who writes there is trusted. See finding 4 |
 | The settings for kernels | A developer can name other kernel programs | Nothing. See finding 5 |
+
+## From a test to a proof
+
+**Review on 1 January, Vox `e9f258a`.** Three consecutive lines in
+[the arithmetic test](examples/arithmetic/tests/native.ml#L22-L24) show
+what a function count misses.
+
+| What the test asks for each sampled `x` | What Vox checks today |
+| --- | --- |
+| `Share.indivisible x` | The author supplies [the exact proof](examples/arithmetic/share.antt#L18) of [this property](examples/arithmetic/share.ml). |
+| `Window.byte x` | Vox proves [the range](examples/arithmetic/window.ml#L10) for every machine integer. |
+| `Window.clamp x = min 255 (max 0 x)` | The function has a safety proof. Its range permits zero at `x = 1`. The test requires one. |
+
+The first two properties are already proved. The connection to each
+assertion here comes from reading the source. Vox doesn't record it.
+Replacing the body of `clamp` with zero would preserve both safety and
+range. The third line is the one that would catch the mistake.
+
+### What we can build on
+
+| Earlier work | What we can reuse | What is missing |
+| --- | --- | --- |
+| V0–V14, the scheduler and applications | Typed code, machine limits, two kernels, negative controls and build inputs | A test run of a particular binary and a theorem about the model answer different questions. Keep both. |
+| V15–V28, properties, induction and modules | Automatic cases, earlier properties and exact companion proofs | One difficult case can force an author to write the whole term. A separate `law_f` need not prove `Goal_f`. |
+| V29–V62, records, assertions, loops and parallel work | Obligations on each path, inferred invariants and sequential specifications for parallel replacements | An assertion selected inside checked code is an obligation. A test in a separate driver has no such link. Keep the driver's guard and the schedule assumptions. |
+| V63–V69 and the 0.8 series | Selection, rule digests, callers, recursive functions, counterexamples and editor review | A rule can be proved after losing a case. A digest comparison detects change but doesn't tell us what the new rule allows. |
+
+[Named claims](vox/command/claims.ml) already let Rat ask about one
+contract, property or safety question and replay the answer.
+[Function reports](vox/report/functions.ml) distinguish generated proofs
+from companion terms. They name a few direct uses, such as the element
+proof behind a batch. They don't enumerate every lemma used.
+[Function verdicts](vox/command/verdicts.ml) can even leave individual
+questions unknown when a check fails. An importer must preserve that gap.
+
+### What would justify the assertion
+
+**Proposed with Rat and Rox.** For a pure, deterministic call at input
+`a`, write `P` for the requirement, `Q` for the promise and `A` for what the
+test asserts about the answer. Keep three questions separate.
+
+1. **Implementation.** Did both kernels check that the selected function
+   safely returns a result satisfying `Q` whenever `P` holds?
+2. **Admission.** Does `P a` hold? Show the actual arguments. If it fails,
+   show which clause excluded the test. A witness for some other input
+   cannot help.
+3. **Entailment.** For *every* result `r` of the right type, does
+   `Q a r` imply `A a r`? Leave the implementation hidden here. Calling it
+   again could make a weak rule look strong.
+
+Check that the predicates themselves are safe where evaluated. For a
+guarded property over many inputs, prove admission and entailment under
+the original guard for every such input. Keep a witness that the guard is
+inhabited. A sampled instance earns only that instance. If we can't
+reconstruct the call, aliases, effects or guard, keep the assertion open.
+
+Rat and Rox use this small example with us. Suppose `clamp x maximum`
+requires nonnegative arguments and promises `result <= maximum`.
+
+| Test | Admission | What follows from that promise |
+| --- | --- | --- |
+| `clamp 12 10 <= 10` | Admitted | Every allowed answer passes. |
+| `clamp 12 10 = 10` | Admitted | Zero satisfies the rule and fails the assertion. This says nothing about what the program returned. |
+| `clamp (-1) 10 = 0` | Excluded | The promise does not apply. Keep the test. |
+
+For the second case a person could propose `result = min x maximum`.
+Show why the test alone cannot choose that rule over, say, always
+returning the maximum. Ask about `clamp 3 10` to distinguish them.
+Prove the chosen rule for all admitted inputs, then repeat the two
+checks for each assertion. The negative case still needs a decision.
+Keep the old statement, its lost cases and the executable tests.
+
+### How Vox and a person could share a proof
+
+**Propose the rule separately.** Start with a typed assertion. Follow
+the binding of its result and lift an independent expected expression
+and its guard into an ordinary OxCaml property. For example,
+[the fare test](examples/fares/tests/native.ml) computes the price before
+calling `Gate.buy`. Generalize over `age`, retain the thresholds and ask
+about the whole option value. [`Gate.allowed`](examples/fares/gate.ml)
+only distinguishes a sale from a refusal. Show the candidate, a case that
+distinguishes it from the old rule and any extra assumptions. A human
+chooses the public promise. Searching for a proof never changes it.
+
+**Work from the first open case.** Preserve its source, typed variables,
+path conditions, induction hypotheses, available facts and exact conclusion
+before retrying. In [the seat tree](examples/seats/seats.ml), inserting
+on the left leaves `below m (reserve n left)` to prove. We know `n < m`
+and `below m left`. Abstract just the subtree. The proposed helper is
+already an ordinary property that an author can write today.
+
+```ocaml
+let still_below n m seats =
+  if n < m && below m seats then below m (reserve n seats) else true
+[@@vox.check]
+```
+
+Try applicable proved facts first. Then propose guarded properties like
+this one and equations suggested by the recursive calls. Run candidates
+on retained examples, boundary values and previous failures. A failing
+candidate goes away. A surviving one still needs a proof. Check the
+helper and the original goal, rejecting circular justification. Record
+which facts the final term used separately from what search tried.
+
+Charge trials, failed retries and successful work to one deterministic
+budget. Try independent candidates in parallel with fixed work shares
+and a stable choice among successes. Keep counterexamples to the
+program (V110), an open goal (V302), exhausted work (V402) and tool
+failure distinct. [The present search](vox/translate/machine_module.ml)
+gives individual candidate laws fresh allowances (findings 12–15).
+
+**Let a person finish one case.** Show the same open case in the terminal
+and editor. Let the author try a helper privately, see which goal it
+closes, and keep it as OxCaml. For example, [the filter compiler](examples/filter/filter.ml)
+needs one equation for running two lists of instructions in sequence.
+
+The arithmetic test gives a smaller example. In `indivisible` the only
+interesting path has `0 <= x && x <= 1` and needs `x <> 1 - x`. A person
+could select `x` and ask Vox to split at zero. On one side the bounds
+force `x = 0`, so the comparison is `0 <> 1`. On the other they force
+`x = 1`, so it is `1 <> 0`. Have Vox prove that the two cases exhaust
+the path, that the subtraction fits and that both answers hold. Save the
+split against the goal it applies to. The same split is a candidate for
+automatic search on a short integer interval.
+
+For a branch still open, generate a separate draft with just its binders and
+goal. Preserve existing companion files. Assemble that term with the
+automatic branches, reconstruct the whole expected statement independently
+and check it with both kernels. A hole, extra premise or stale branch
+cannot close it. Keep whole-goal `proof_f` available. Only make hand
+proofs available to later rewrites after the exact audit in finding 9.
+
+This extends [the way Vox leaves a loop body to the author](vox/translate/goal.ml#L420).
+Today [the data prover](vox/translate/data_module.ml) deliberately omits
+manual proofs from the list of earlier properties it can rewrite with.
+
+### What the Den should show
+
+The private prototype can follow a pinned assertion to a question and
+back. A link says why someone related the two. The public package report
+and the private history are separate. **Attaching checked Vox evidence
+to that history is still proposed.**
+
+* **Vox** owns typed questions, answers and proof dependencies. Keep
+  the implementation proof, admission and implication individually
+  selectable. Bind each to the source and effective interface, statement,
+  assumptions, target and integer width, toolchain, kernels, options,
+  raw report and artifacts. A missing or ambiguous selector stays open.
+* **Rox** captures the source map and opens the exact excerpts in the
+  editor. Identify an assertion by repository, stable test ID and part.
+  Pin both endpoints by commit, tree, file path and digest, UTF-8 byte
+  range and excerpt digest. A marker helps locate it. An edit needs a
+  fresh comparison, even when the name and line survive.
+* **Rat** reads the history and binds observations to that exact link
+  and input. Check against an independent list of expected assertions.
+  Count direct matches once. Related translations are for navigation.
+  A lost assertion must stay visible even if a different one gains a proof.
+  For opam include the patched tree and resolved dependencies.
+* **The Den** should show the original assertion, rule at release, latest
+  check, remaining premises and why support changed. Follow an assumption
+  to the caller that established it, only at that call. Show whether a
+  proof was generated, written or mixed. Keep statement approval, review
+  of the link and retirement of the test as separate human decisions.
+
+For example, an entry for the equality could read as follows after
+checking the original bound and then the stronger rule.
+
+```text
+Test       clamp 12 10 = 10                     retained
+Earlier    result <= maximum                    proved
+           Input admitted. The rule allows 0.   assertion open
+Now        result = min x maximum               proved
+           Input admitted. Only 10 follows.     assertion follows
+Review     New rule and link await review.
+```
+
+A new proof of the same statement changes the evidence. A stricter
+requirement or weaker result can lose coverage even when the new proof
+passes. Replay after a code, dependency or tool change. Keep a timeout,
+withdrawal and later recovery in order. Two kernels, ten tests or a
+successful replay don't multiply the theorem count. Filter private
+records before any public grouping or counting. Keep the proof tools
+and history out of the native program.
+
+[V70 and the following milestones](VERIFIED_OXCAML.md#v70--follow-one-assertion)
+give the checks that decide whether this works.
 
 ## What the review found
 
@@ -424,8 +611,10 @@ branch, and look for a proof again. A change that keeps its proof is either
 harmless or a hole in the rule. This measures rules the way mutation testing
 measures tests, and the answer is exact.
 
-**A witness for every rule.** Find one input that satisfies `requires`, and
-show it in the report. No witness, no claim.
+**A witness for every rule.** Find one input that satisfies `requires`
+and show it in the report. Distinguish a proved empty domain from an
+unsuccessful search. Keep the conditional proof visible and check
+admission for each test separately.
 
 **One budget for all the work**, in units that don't depend on the machine,
 never put back. Running out is an answer of its own with the place and the

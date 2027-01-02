@@ -54,6 +54,57 @@ state between calls, so [Tasks](vox/system/tasks.mli) lets one piece of
 work run OCaml at a time, and gives way only while it waits for a
 compiler or a prover.
 
+### Proof lineage
+
+**Implemented in Vox.** [`vox claims`](vox/command/claims.ml) takes an
+`engine-request-1` with a target and named questions. Each selects one
+unit, file and symbol. Vox derives the kind from the source, rejects a
+different requested kind and checks each selection in a temporary store.
+[`engine-claims-1`](vox/command/test/claims.t) includes the inputs
+(including absent companions), tools, statement, premises, native
+verdict and any checked AnTT statements or counterexample. Replay
+recomputes and compares the whole answer folder. Check the per-question
+verdict and replay status. The process exit summarizes the request.
+
+[`verdicts-1`](vox/command/verdicts.ml) inventories functions.
+[`Functions`](vox/report/functions.ml) distinguishes an author's term
+from generated code and records selected `using` relationships. Neither
+is a history of tests. A kernel's count of dependencies cannot identify
+which helper discharged a particular obligation.
+
+**Private integration with Rat and Rox.** Rox captures a committed
+`rox-lineage-map-1` as a `rat-history-store-1` snapshot. The store can
+contain whole source files. A trusted caller supplies its digest
+independently. Rat's offline `rat-history-1` response has direct
+`matches` and grouped `entries`. The latter include sibling targets
+of the selected assertions. Match by store and link digests, never
+by array position. A source marker, digest or mapping alone supplies
+neither a proof nor an approval. No reader needs to run project code.
+
+**Proposed binding for [V70](VERIFIED_OXCAML.md#v70--follow-one-assertion).**
+Keep a separate record alongside the immutable snapshot. Start from an
+independent inventory, including untouched, omitted and unmapped assertions.
+For each link and typed input bind the source spans, request and raw report
+digests, target, settings, tools, rule, assumptions and artifacts. Select
+each question uniquely by name, kind and ordered units, then check its
+symbol, statement and inputs. Record the polarity of each question.
+An answer to `not (valid x m)` has the opposite meaning to an answer
+to `valid x m`.
+
+| Field in the proposed record | Evidence needed |
+| --- | --- |
+| Implementation | Matching contract or property proved in a fresh or independently replayed check under the required configuration |
+| `input_admission` | `admitted` on checked membership, `excluded` on checked nonmembership, otherwise `unknown` |
+| `assertion_entailment` | `entailed` on the checked implication, `not_entailed` on a checked permitted result violating the assertion, `not_applicable` on exclusion, otherwise `unknown` |
+
+Credit a case only with a verified correspondence, a current implementation
+proof, admission and entailment under the same semantics. Show outstanding
+assumptions and review status separately. Failure to find a proof supplies
+no witness. A changed, missing, duplicated or ambiguous binding leaves
+current support unconfirmed. Keep prior observations available for
+comparison. Never read expected test outcomes as observations. These
+checks do not change the package report, proof kernel or native runtime.
+
 ### Verify a function in VS Code
 
 The [editor](editors/vscode/README.md) calls `vox functions`

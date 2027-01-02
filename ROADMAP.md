@@ -1,13 +1,12 @@
 # Vox · Roadmap
 
-30 December 2026 · [Why Vox?](WHY-VOX.md) · [Design and review](DESIGN.md) ·
+1 January 2027 · [Why Vox?](WHY-VOX.md) · [Design and review](DESIGN.md) ·
 [Plan and record of the milestones](VERIFIED_OXCAML.md)
 
-These are the next improvements, in the order in which we mean to do them.
-They come from [the review](DESIGN.md#what-the-review-found) of all the code
-and documents. Each one says why it matters, what to build, and how we'll know
-that it is done. A box is checked when its test is in the repository and
-passes.
+Start with [one assertion](#next-follow-one-assertion). The numbered
+items keep the order of the wider work from [the review](DESIGN.md#what-the-review-found).
+Each one says why it matters, what to build, and how we'll know that it
+is done. A box is checked when its test is in the repository and passes.
 
 The order follows four rules:
 
@@ -20,6 +19,33 @@ The order follows four rules:
 
 The open boxes of [V68, V69 and "Trust less"](VERIFIED_OXCAML.md) stay where
 they are, and the items here say where each of them fits.
+
+## Next, follow one assertion
+
+**Can the next maintainer tell which part of a test a proof covers?**
+Start in [the arithmetic test](examples/arithmetic/tests/native.ml#L22-L24).
+A hand proof, an automatic proof and a stronger assertion stand side by
+side. Keep all three when the code changes. [The design](DESIGN.md#from-a-test-to-a-proof)
+explains what has to follow from the rule alone.
+
+- [ ] **[V70](VERIFIED_OXCAML.md#v70--follow-one-assertion) · Attach evidence.**
+  Rat and Rox can already trace the private example both ways. Next,
+  connect each assertion to its own admission and implication checks
+  and the implementation proof. Start with the existing named claims.
+  A weaker rule, an excluded input and missing evidence must look different.
+  This takes the first witness and replay work from items 2 and 5.
+- [ ] **[V71](VERIFIED_OXCAML.md#v71--derive-a-missing-fact) · Derive help.**
+  Lift a guarded assertion to an editable property. Use the first open
+  case to propose a helper, test it and prove it under the budget of item 4.
+  Measure proofs recovered on unchanged goals, including item 3's holdout.
+- [ ] **[V72](VERIFIED_OXCAML.md#v72--finish-one-case) · Accept one step.**
+  Expose the same goal to a person and to item 7's tools. Accept an
+  OxCaml property or a branch proof and audit the full statement. Keep
+  the public rule and approval fixed while changing only its proof.
+- [ ] **[V73](VERIFIED_OXCAML.md#v73--keep-the-history) · Compare revisions.**
+  Carry item 6's review to Rat, the Rox editor and a private Den. Show
+  which assertions and callers lost support, including losses hidden
+  by unchanged totals. Keep publication separate.
 
 ## First: small repairs
 
@@ -281,8 +307,8 @@ CI can only fail, and the reviewer opens VS Code.
   changed: a proof that it returns what the old version returned, or an input
   where they differ. This needs no rule at all.
 - [ ] A recipe for CI that puts this into the pull request.
-- [ ] A floor. CI keeps the counts of the summary, and a change that lowers
-  the number of proved functions needs a person.
+- [ ] Protect named assertions and rules in CI. Report the counts too.
+  A gain elsewhere must never cancel the loss of a required case.
 
 **Done when** the Guide's wrong fare shows up in a pull request as "the rule
 now allows 0, and the old one didn't", with no editor.
