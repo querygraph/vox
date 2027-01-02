@@ -1,5 +1,42 @@
 # Vox development handoff
 
+## Resume · 2027-01-01 · Follow an assertion from a test to a proof
+
+**Checkpoint `2a5abca` on main.** The active goal is
+[V70](VERIFIED_OXCAML.md#v70--follow-one-assertion). [The review](DESIGN.md#from-a-test-to-a-proof)
+starts with three neighboring assertions in the arithmetic test. V71–V73
+cover deriving a helper, finishing a single case and tracking revisions.
+The earlier V68, V69, editor approval, opam and trust work below remains
+open. The release is still 0.8.1. No push or publication.
+
+- **Baseline.** Reviewed `e9f258a`, with the last full Intel Mac and Linux
+  results at `f6f92f2` recorded below. This checkpoint changes documents
+  only. Checked the 61 added local references, shell syntax of the V70
+  exercise and `git diff --check`. No fresh Vox run or timings this turn.
+- **Private experiment.** Rat (corat) and Rox agreed on the clamp cases.
+  The local fixture and replay notes are in `~/work/vox/lineage/clamp/README.md`.
+  Its workspace is pinned at `6b30a673e566a1123e2329199325f69d1357cf5f`.
+  Keep this example private. The pins in `SHA256SUMS` were sent separately
+  to both readers. `queries/saved/` has six paired replies from the
+  private entries-v1 binaries. `answers.sha256` covers them and the draft.
+  The comparison accepted all six and rejected omitted, swapped and
+  wrong-store replies. Rat checked all three selector bindings. Rox kept
+  editor criteria in `~/work/rox/lineage/editor/followup-20270101/VOX-ACCEPTANCE.md`.
+- **Still open.** Both example stores have zero observations.
+  `sidecar.pending.json` is frozen with six unknowns and no approvals.
+  `workspace/expected.json` supplies expectations only. Keep a checked
+  result in a new file. No native adapter or Den write. No live Vox
+  process, background task or uncommitted source experiment from this turn.
+- **Next check.** Check the Den workload with Rat first. The file-only
+  turn was returned at 18:10 PST. The live compiler and Docker proof run
+  was held pending a free turn and clearance. The default shell found
+  Vox 0.3.0. Use [the checkout build](VERIFIED_OXCAML.md#start-here-today)
+  and pinned checker image. Run the five questions and replay per the
+  private README, then the [arithmetic exercise](VERIFIED_OXCAML.md#replay-the-starting-point).
+  Expect the implication to equality to be refuted. Verify the witness
+  against the rule. Proving the negated requirement means exclusion.
+  Turn these distinctions into a command test before crediting coverage.
+
 ## Resume · 2026-12-30 · The strict mode is on main, and eight answers from the user
 
 **State on 2026-12-30, 23:50.** Rat passed on the user's order to wrap up, so work stopped here. No run of this
